@@ -26,17 +26,25 @@ export function classesQuery(stage: number): string {
     ORDER BY classes.name`;
 }
 
-/** Classes of the stage with their start definition and the counts of the running and finished runners; see `parseClassOverviews`. */
+/**
+ * Classes of the stage with their start definition and the counts of the running and finished runners; see `parseClassOverviews`.
+ * The runs are counted in a subquery, joining them per competitor would scan the stage runs for each competitor,
+ * QuickEvent has no index on `runs.competitorId`.
+ */
 export function classOverviewsQuery(stage: number): string {
   const stageId = sqlInt(stage);
   return `SELECT classes.id, classes.name,
       classdefs.startTimeMin, classdefs.startIntervalMin, classdefs.lastStartTimeMin, classdefs.mapCount,
-      COUNT(runs.id) AS runners, SUM(CASE WHEN runs.timems > 0 THEN 1 ELSE 0 END) AS finished
+      COALESCE(counts.runners, 0) AS runners, COALESCE(counts.finished, 0) AS finished
     FROM classes
     INNER JOIN classdefs ON classdefs.classid = classes.id AND classdefs.stageid = ${stageId}
-    LEFT JOIN competitors ON competitors.classid = classes.id
-    LEFT JOIN runs ON runs.competitorid = competitors.id AND runs.stageid = ${stageId} AND runs.isRunning = true
-    GROUP BY classes.id
+    LEFT JOIN (
+      SELECT competitors.classid, COUNT(*) AS runners, SUM(CASE WHEN runs.timems > 0 THEN 1 ELSE 0 END) AS finished
+        FROM runs
+        INNER JOIN competitors ON runs.competitorid = competitors.id
+        WHERE runs.stageid = ${stageId} AND runs.isRunning = true
+        GROUP BY competitors.classid
+    ) AS counts ON counts.classid = classes.id
     ORDER BY classes.name`;
 }
 
