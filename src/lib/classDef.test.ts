@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { freeStartSlots, parseClassDefs } from "./classDef";
+import { freeStartSlots, parseClassDefs, parseClassOverviews } from "./classDef";
 
 describe("parseClassDefs", () => {
   it("reads the class start definitions regardless of column name casing", () => {
@@ -32,5 +32,18 @@ describe("freeStartSlots", () => {
 
   it("offers nothing without a start interval", () => {
     expect(freeStartSlots({ ...classDef, interval: 0 }, [])).toEqual([]);
+  });
+});
+
+describe("parseClassOverviews", () => {
+  it("reads the runner counts, missing ones as zero", () => {
+    const result = {
+      fields: [{ name: "id" }, { name: "name" }, { name: "startTimeMin" }, { name: "startIntervalMin" }, { name: "lastStartTimeMin" }, { name: "mapCount" }, { name: "runners" }, { name: "finished" }],
+      rows: [[7, "H21", 10, 2, 60, 30, 12, "5"], [8, "H35", 10, 2, null, null, 0, null]],
+    } as never;
+    expect(parseClassOverviews(result)).toEqual([
+      { id: 7, name: "H21", start: 10, interval: 2, lastStart: 60, mapCount: 30, runners: 12, finished: 5 },
+      { id: 8, name: "H35", start: 10, interval: 2, lastStart: 0, mapCount: 0, runners: 0, finished: 0 },
+    ]);
   });
 });

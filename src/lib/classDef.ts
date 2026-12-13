@@ -1,5 +1,5 @@
 import type { RpcValue } from "libshv-js";
-import { createSqlTable } from "~/lib/SqlTable";
+import { createSqlTable, type SqlTable } from "~/lib/SqlTable";
 
 /** A class run in a stage with its start definition, times in minutes. */
 export type ClassDef = {
@@ -13,16 +13,38 @@ export type ClassDef = {
   mapCount: number;
 };
 
-/** Parses the result of `classesQuery`. */
-export function parseClassDefs(result: RpcValue): ClassDef[] {
-  const table = createSqlTable(result);
-  return Array.from({ length: table.rowCount() }, (_, i) => ({
+/** A class with the counts of its runners in the stage. */
+export type ClassOverview = ClassDef & {
+  /** Running runners. */
+  runners: number;
+  /** Running runners with a run time. */
+  finished: number;
+};
+
+function classDefAt(table: SqlTable, i: number): ClassDef {
+  return {
     id: Number(table.get(i, "id")),
     name: String(table.get(i, "name")),
     start: Number(table.get(i, "startTimeMin")),
     interval: Number(table.get(i, "startIntervalMin")),
     lastStart: Number(table.get(i, "lastStartTimeMin")),
     mapCount: Number(table.get(i, "mapCount")),
+  };
+}
+
+/** Parses the result of `classesQuery`. */
+export function parseClassDefs(result: RpcValue): ClassDef[] {
+  const table = createSqlTable(result);
+  return Array.from({ length: table.rowCount() }, (_, i) => classDefAt(table, i));
+}
+
+/** Parses the result of `classOverviewsQuery`, the counts may come as strings or nulls depending on the DB. */
+export function parseClassOverviews(result: RpcValue): ClassOverview[] {
+  const table = createSqlTable(result);
+  return Array.from({ length: table.rowCount() }, (_, i) => ({
+    ...classDefAt(table, i),
+    runners: Number(table.get(i, "runners")),
+    finished: Number(table.get(i, "finished")),
   }));
 }
 

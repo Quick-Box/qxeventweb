@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { classRunsQuery, classesQuery, competitorRunIdsQuery, competitorRunsQuery, lateEntriesQuery, registrationQuery, resultsQuery, runCardQuery, runsQuery, globPattern, searchRegistrationsQuery, sqlQuotedString, stageResultsQuery } from "./sql";
+import { classOverviewsQuery, classRunsQuery, classesQuery, competitorRunIdsQuery, competitorRunsQuery, lateEntriesQuery, registrationQuery, resultsQuery, runCardQuery, runsQuery, globPattern, searchRegistrationsQuery, sqlQuotedString, stageResultsQuery } from "./sql";
 
 describe("sqlQuotedString", () => {
   it("doubles single quotes", () => {
@@ -14,6 +14,7 @@ describe("queries", () => {
 
   it("reject a non-integer stage", () => {
     expect(() => classesQuery(1.5)).toThrow();
+    expect(() => classOverviewsQuery(1.5)).toThrow();
     expect(() => runsQuery(1, NaN)).toThrow();
   });
 

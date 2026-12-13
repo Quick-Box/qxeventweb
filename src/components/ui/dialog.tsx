@@ -42,18 +42,30 @@ type DialogContentProps<T extends ValidComponent = "div"> =
   DialogPrimitive.DialogContentProps<T> & {
     class?: string | undefined
     children?: JSX.Element
+    /** On desktop the dialog is anchored at its top left corner and can be resized by its bottom right corner; the content is a flex column. */
+    resizable?: boolean
   }
+
+const CENTERED_CLASS = "max-w-lg sm:top-1/2 sm:-translate-y-1/2"
+// Anchored at the top left, so the resize corner follows the mouse.
+const RESIZABLE_CLASS = [
+  "sm:left-[max(0.5rem,calc(50vw_-_24rem))] sm:top-[5vh] sm:translate-x-0",
+  "sm:w-[min(48rem,calc(100vw_-_1rem))] sm:h-[85vh] sm:min-w-80 sm:min-h-64",
+  "sm:max-w-[min(calc(100vw_-_1rem),calc(50vw_+_23.5rem))] sm:max-h-[calc(95dvh_-_0.5rem)]",
+  "sm:resize sm:flex sm:flex-col",
+].join(" ")
 
 const DialogContent = <T extends ValidComponent = "div">(
   props: PolymorphicProps<T, DialogContentProps<T>>
 ) => {
-  const [, rest] = splitProps(props as DialogContentProps, ["class", "children"])
+  const [, rest] = splitProps(props as DialogContentProps, ["class", "children", "resizable"])
   return (
     <DialogPortal>
       <DialogOverlay />
       <DialogPrimitive.Content
         class={cn(
-          "fixed left-[50vw] top-2 z-50 grid max-h-[calc(100dvh-1rem)] w-[calc(100vw-1rem)] max-w-lg -translate-x-1/2 gap-4 overflow-y-auto border bg-background p-4 sm:top-1/2 sm:-translate-y-1/2 sm:p-6 shadow-lg duration-200 data-[expanded]:animate-in data-[closed]:animate-out data-[closed]:fade-out-0 data-[expanded]:fade-in-0 data-[closed]:zoom-out-95 data-[expanded]:zoom-in-95 data-[closed]:slide-out-to-left-1/2 data-[closed]:slide-out-to-top-[48%] data-[expanded]:slide-in-from-left-1/2 data-[expanded]:slide-in-from-top-[48%] sm:rounded-lg",
+          "fixed left-[50vw] top-2 z-50 grid max-h-[calc(100dvh-1rem)] w-[calc(100vw-1rem)] -translate-x-1/2 gap-4 overflow-y-auto border bg-background p-4 sm:p-6 shadow-lg duration-200 data-[expanded]:animate-in data-[closed]:animate-out data-[closed]:fade-out-0 data-[expanded]:fade-in-0 data-[closed]:zoom-out-95 data-[expanded]:zoom-in-95 data-[closed]:slide-out-to-left-1/2 data-[closed]:slide-out-to-top-[48%] data-[expanded]:slide-in-from-left-1/2 data-[expanded]:slide-in-from-top-[48%] sm:rounded-lg",
+          props.resizable ? RESIZABLE_CLASS : CENTERED_CLASS,
           props.class
         )}
         {...rest}

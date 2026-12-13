@@ -7,7 +7,7 @@ import { callRpcMethod } from "~/lib/rpc";
 import { createSqlTable } from "~/lib/SqlTable";
 import { makeMapRecursive, rpcMapToObject } from "~/lib/utils";
 import { parseEventConfig, type EventConfig } from "~/lib/eventConfig";
-import { parseClassDefs, type ClassDef } from "~/lib/classDef";
+import { parseClassDefs, parseClassOverviews, type ClassDef, type ClassOverview } from "~/lib/classDef";
 import { optionalNumber, parseClassResultRows, parseResultRows, rankResults, type ResultRow } from "~/lib/results";
 import { deleteCompetitorRpcParams, insertCompetitorRpcParams, insertCompetitorRunsRpcParams, saveCompetitorRunsRpcParams, swapStartsRpcParams, updateRunRpcParams, type RunChange } from "~/lib/runEdit";
 import { parseReadCard, type ReadCard } from "~/lib/card";
@@ -25,7 +25,7 @@ import {
   type EventRecord,
   type EventTableRecord,
 } from "~/schema/event-record-schema";
-import { CONFIG_QUERY, RENTED_CARDS_QUERY, classRunsQuery, classesQuery, competitorRunIdsQuery, competitorRunsQuery, lateEntriesQuery, registrationQuery, resultsQuery, runCardQuery, runsQuery, searchRegistrationsQuery, stageResultsQuery } from "./sql";
+import { CONFIG_QUERY, RENTED_CARDS_QUERY, classOverviewsQuery, classRunsQuery, classesQuery, competitorRunIdsQuery, competitorRunsQuery, lateEntriesQuery, registrationQuery, resultsQuery, runCardQuery, runsQuery, searchRegistrationsQuery, stageResultsQuery } from "./sql";
 
 /** Parses the `eventRecord` result or the `eventRecordChng` signal param. */
 export function parseEventRecord(value: unknown): EventRecord {
@@ -89,6 +89,10 @@ export function useQxEventApi() {
 
     listClasses: async (eventId: number, stage: number): Promise<ClassDef[]> =>
       parseClassDefs(await query(eventId, classesQuery(stage))),
+
+    /** Classes of the stage with their runner counts. */
+    listClassOverviews: async (eventId: number, stage: number): Promise<ClassOverview[]> =>
+      parseClassOverviews(await query(eventId, classOverviewsQuery(stage))),
 
     listRuns: async (eventId: number, classId: number, stage: number): Promise<RunnerEntryRow[]> =>
       parseRunnerRows(await query(eventId, runsQuery(classId, stage))),

@@ -26,6 +26,20 @@ export function classesQuery(stage: number): string {
     ORDER BY classes.name`;
 }
 
+/** Classes of the stage with their start definition and the counts of the running and finished runners; see `parseClassOverviews`. */
+export function classOverviewsQuery(stage: number): string {
+  const stageId = sqlInt(stage);
+  return `SELECT classes.id, classes.name,
+      classdefs.startTimeMin, classdefs.startIntervalMin, classdefs.lastStartTimeMin, classdefs.mapCount,
+      COUNT(runs.id) AS runners, SUM(CASE WHEN runs.timems > 0 THEN 1 ELSE 0 END) AS finished
+    FROM classes
+    INNER JOIN classdefs ON classdefs.classid = classes.id AND classdefs.stageid = ${stageId}
+    LEFT JOIN competitors ON competitors.classid = classes.id
+    LEFT JOIN runs ON runs.competitorid = competitors.id AND runs.stageid = ${stageId} AND runs.isRunning = true
+    GROUP BY classes.id
+    ORDER BY classes.name`;
+}
+
 /** SELECT list of the runs / late entries queries, it has to match `SqlRunnerRowSchema`. */
 const RUNNER_ROW_COLUMNS = `runs.id AS run_id, runs.siid, runs.starttimems,
   competitors.id AS competitor_id, competitors.firstname, competitors.lastname, competitors.registration,
