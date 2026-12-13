@@ -90,7 +90,7 @@ export default function ClassesDialog(props: {
           <div class="text-red-600 p-2 border border-red-300 rounded bg-red-50">Load classes error: {classes.error()}</div>
         </Show>
 
-        <div class="max-h-[60vh] overflow-y-auto rounded-md table-border sm:max-h-none sm:min-h-0 sm:flex-1">
+        <div class="max-h-[60vh] overflow-y-auto pr-3 [scrollbar-gutter:stable] rounded-md table-border sm:max-h-none sm:min-h-0 sm:flex-1">
           <Table
             data={classes.rows()}
             columns={columns}
