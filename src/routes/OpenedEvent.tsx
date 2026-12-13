@@ -1,5 +1,4 @@
-import { For, Show, createMemo, createSignal } from "solid-js";
-import { useWsClient } from "~/context/WsClient";
+import { Show, createMemo, createSignal } from "solid-js";
 import { useAuth } from "~/context/AuthContext";
 import { eventName, isEventOrganizer } from "~/lib/eventConfig";
 import { createOpenedEvent } from "~/stores/openedEvent";
@@ -16,7 +15,6 @@ interface EventProps {
 }
 
 const OpenedEvent = (props: EventProps) => {
-  const { status } = useWsClient();
   const { user } = useAuth();
 
   // Derived from the route param, so navigating to another event reloads instead of keeping the old one.
@@ -32,22 +30,7 @@ const OpenedEvent = (props: EventProps) => {
     <div class="flex w-full flex-col items-center justify-center p-4">
       <div class="flex flex-row w-full mb-6 justify-between">
         <p class="text-3xl font-bold">{eventName(eventConfig, eventRecord())}</p>
-        <div class="flex items-center gap-3">
-          <StageControl currentStage={() => eventConfig.currentStage} />
-          <label class="flex items-center gap-2 text-sm font-medium">
-            Working stage
-            <select
-              value={workingStage()?.toString()}
-              onChange={(e) => setWorkingStage(Number(e.currentTarget.value))}
-              disabled={loading() || status() !== "Connected"}
-              class="rounded-md border border-border bg-input px-3 py-2 text-sm"
-            >
-              <For each={Array.from({ length: eventConfig.stageCount }, (_, index) => index + 1)}>{stage => (
-                <option value={stage.toString()}>{stage}</option>
-              )}</For>
-            </select>
-          </label>
-        </div>
+        <StageControl currentStage={() => eventConfig.currentStage} />
       </div>
 
 
@@ -83,15 +66,14 @@ const OpenedEvent = (props: EventProps) => {
                 eventId={eventId()}
                 eventConfig={() => eventConfig}
                 eventRecord={eventRecord}
-                currentStage={() => eventConfig.currentStage}
-                workingStage={workingStage}
+                stage={() => eventConfig.currentStage}
                 onRecchng={onRecchng}
                 onNewLateEntrySaved={() => setActiveTab("late_entries")}
               />
             </TabsContent>
 
             <TabsContent value="results" class="space-y-4">
-              <ResultsTab eventId={eventId()} eventConfig={() => eventConfig} workingStage={workingStage} onRecchng={onRecchng} />
+              <ResultsTab eventId={eventId()} eventConfig={() => eventConfig} currentStage={() => eventConfig.currentStage} onRecchng={onRecchng} />
             </TabsContent>
 
             <TabsContent value="late_entries" class="space-y-4">
@@ -99,14 +81,13 @@ const OpenedEvent = (props: EventProps) => {
                 eventId={eventId()}
                 eventConfig={() => eventConfig}
                 eventRecord={eventRecord}
-                currentStage={() => eventConfig.currentStage}
-                workingStage={workingStage}
+                stage={() => eventConfig.currentStage}
                 onRecchng={onRecchng}
               />
             </TabsContent>
 
             <TabsContent value="runs" class="space-y-4">
-              <RunsTab eventId={eventId()} eventConfig={() => eventConfig} eventRecord={eventRecord} workingStage={workingStage} onRecchng={onRecchng} />
+              <RunsTab eventId={eventId()} eventConfig={() => eventConfig} eventRecord={eventRecord} workingStage={workingStage} setWorkingStage={setWorkingStage} onRecchng={onRecchng} />
             </TabsContent>
           </Tabs>
         </div>

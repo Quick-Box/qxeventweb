@@ -60,8 +60,7 @@ export function createLateEntryDialogController(args: {
   eventId: () => number;
   eventConfig: () => EventConfig;
   eventRecord: () => EventRecord | undefined;
-  currentStage: () => number | undefined;
-  workingStage: () => number | undefined;
+  stage: () => number | undefined;
   /** Class and its rows, needed to offer free start times and to create new entries. */
   classDef?: () => ClassDef | undefined;
   classRows?: () => RunnerEntryRow[];
@@ -74,11 +73,8 @@ export function createLateEntryDialogController(args: {
 
   const isOrganizer = () => isEventOrganizer(args.eventRecord(), user()?.email);
 
-  /** Runs of a stage already started cannot be changed. */
-  const canEditRunRecords = () => (args.workingStage() ?? 0) >= (args.currentStage() ?? 1);
-
   const canEdit = (row: RunnerEntryRow | undefined) =>
-    canEditRunRecords() && canEditLateEntry(row, user()?.email, isOrganizer());
+    canEditLateEntry(row, user()?.email, isOrganizer());
 
   const openEditDialog = (row: RunnerEntryRow) => setDraft({ ...row, edit: row.change?.lateEntry });
 
@@ -89,7 +85,7 @@ export function createLateEntryDialogController(args: {
   const formClassName = (): string => args.classDef?.()?.name || draft()?.class_name || "";
 
   const stageStart = () => {
-    const stage = args.workingStage();
+    const stage = args.stage();
     return stage === undefined ? undefined : args.eventConfig().stages[stage - 1]?.stageStart;
   };
 
@@ -151,9 +147,9 @@ export function createLateEntryDialogController(args: {
   const errorTitle = () => args.updateErrorTitle ?? "Update late entry error";
 
   const saveLateEntry = async (changeId: number | undefined, lateEntry: LateEntry): Promise<boolean> => {
-    const stageId = args.workingStage();
+    const stageId = args.stage();
     if (stageId === undefined) {
-      showToast({ title: errorTitle(), description: "Working stage is not set", variant: "destructive" });
+      showToast({ title: errorTitle(), description: "Stage is not set", variant: "destructive" });
       return false;
     }
     try {
@@ -191,7 +187,6 @@ export function createLateEntryDialogController(args: {
     formField,
     setFormField,
     isOrganizer,
-    canEditRunRecords,
     canEdit,
     canEditForm: () => canEdit(draft()),
     loadRegistration,

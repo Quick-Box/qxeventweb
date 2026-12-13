@@ -5,19 +5,19 @@ import { useWsClient } from "~/context/WsClient";
 import type { ClassDef } from "~/lib/classDef";
 import { createLiveRows, errorMessage } from "~/lib/reactive";
 
-/** Classes of the working stage, the first one is selected whenever they are loaded. */
+/** Classes of the stage, the first one is selected whenever they are loaded. */
 export function ClassSelector(props: {
   classDef: () => ClassDef | undefined;
   setClassDef: (cd: ClassDef) => void;
   eventId: () => number;
-  workingStage: () => number | undefined;
+  stage: () => number | undefined;
 }) {
   const { status } = useWsClient();
   const api = useQxEventApi();
 
   const classes = createLiveRows({
     args: () => {
-      const stage = props.workingStage();
+      const stage = props.stage();
       if (status() !== "Connected" || stage === undefined) return undefined;
       return { eventId: props.eventId(), stage };
     },

@@ -154,8 +154,7 @@ const LateEntriesTab = (props: {
   eventId: number;
   eventConfig: () => EventConfig;
   eventRecord: () => EventRecord | undefined;
-  currentStage: () => number | undefined;
-  workingStage: () => number | undefined;
+  stage: () => number | undefined;
   onRecchng: Listen<RecChng>;
 }) => {
   const { status } = useWsClient();
@@ -165,14 +164,12 @@ const LateEntriesTab = (props: {
   const [statusFilter, setStatusFilter] = createSignal<LateEntryStatusFilter | undefined>("Pending");
   const [ownerFilter, setOwnerFilter] = createSignal<string | undefined>(undefined);
 
-  const workingStage = () => props.workingStage();
 
   const lateEntryDialog = createLateEntryDialogController({
     eventId: () => props.eventId,
     eventConfig: props.eventConfig,
     eventRecord: props.eventRecord,
-    currentStage: props.currentStage,
-    workingStage,
+    stage: props.stage,
   });
   const currentUserIsOrganizer = lateEntryDialog.isOrganizer;
 
@@ -181,7 +178,7 @@ const LateEntriesTab = (props: {
 
   const live = createLiveRows({
     args: () => {
-      const stage = workingStage();
+      const stage = props.stage();
       if (status() !== "Connected" || stage === undefined) return undefined;
       return { eventId: props.eventId, stage, ownerId: shownOwner() };
     },
@@ -214,7 +211,7 @@ const LateEntriesTab = (props: {
    * from other rows if any; fetch the complete row and replace the provisional one.
    */
   const fetchInsertedRow = async (changeId: number) => {
-    const stage = workingStage();
+    const stage = props.stage();
     if (stage === undefined) return;
     try {
       const row = await api.getLateEntry(props.eventId, stage, shownOwner(), changeId);

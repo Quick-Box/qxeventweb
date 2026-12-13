@@ -98,8 +98,7 @@ const StartTab = (props: {
   eventId: number,
   eventConfig: () => EventConfig,
   eventRecord: () => EventRecord | undefined,
-  currentStage: () => number | undefined,
-  workingStage: () => number | undefined,
+  stage: () => number | undefined,
   onRecchng: Listen<RecChng>,
   onNewLateEntrySaved?: () => void,
 }) => {
@@ -112,15 +111,14 @@ const StartTab = (props: {
   const classId = createMemo(() => classDef()?.id);
 
   const eventId = () => props.eventId;
-  const currentStage = () => props.currentStage();
-  const workingStage = () => props.workingStage();
+  const stage = () => props.stage();
 
   const runs = createLiveRows({
     args: () => {
-      const stage = workingStage();
+      const s = stage();
       const id = classId();
-      if (status() !== "Connected" || stage === undefined || id === undefined) return undefined;
-      return { eventId: eventId(), classId: id, stage };
+      if (status() !== "Connected" || s === undefined || id === undefined) return undefined;
+      return { eventId: eventId(), classId: id, stage: s };
     },
     load: ({ eventId, classId, stage }) => api.listRuns(eventId, classId, stage),
     onError: error => showToast({ title: "Reload table error", description: errorMessage(error), variant: "destructive" }),
@@ -131,8 +129,7 @@ const StartTab = (props: {
     eventId,
     eventConfig: props.eventConfig,
     eventRecord: props.eventRecord,
-    currentStage,
-    workingStage,
+    stage,
     classDef,
     classRows: rows,
     onNewLateEntrySaved: props.onNewLateEntrySaved,
@@ -164,10 +161,10 @@ const StartTab = (props: {
     <div class="flex w-full flex-col items-center justify-center">
       <div class="w-full max-w-7xl space-y-4">
         <div class="flex items-center justify-between">
-          <ClassSelector classDef={classDef} setClassDef={setClassDef} eventId={eventId} workingStage={workingStage} />
+          <ClassSelector classDef={classDef} setClassDef={setClassDef} eventId={eventId} stage={stage} />
           <div class="flex gap-2 justify-end">
             <Show when={user()?.email}>
-              <Button onClick={lateEntryDialog.openNewEntryDialog} disabled={classId() === undefined || status() !== "Connected" || !lateEntryDialog.canEditRunRecords()}>New entry</Button>
+              <Button onClick={lateEntryDialog.openNewEntryDialog} disabled={classId() === undefined || status() !== "Connected"}>New entry</Button>
             </Show>
             <Button variant="outline" onClick={runs.reload} disabled={runs.loading() || classId() === undefined || status() !== "Connected"}>
               {runs.loading() ? "Loading..." : "Refresh"}

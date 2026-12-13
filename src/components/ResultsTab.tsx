@@ -4,6 +4,7 @@ import { useQxEventApi } from "~/api/qxeventApi";
 import { Button } from "~/components/ui/button";
 import { Table, type TableColumn } from "~/components/ui/table";
 import { ClassSelector } from "~/components/ClassSelector";
+import { StageSelect } from "~/components/StageSelect";
 import { ResultStatusBadge } from "~/components/ResultStatusBadge";
 import type { ClassDef } from "~/lib/classDef";
 import { createDebounced, createLiveRows } from "~/lib/reactive";
@@ -19,7 +20,7 @@ const RESULTS_RELOAD_DELAY_MS = 1000;
 export default function ResultsTab(props: {
   eventId: number;
   eventConfig: () => EventConfig;
-  workingStage: () => number | undefined;
+  currentStage: () => number | undefined;
   onRecchng: Listen<RecChng>;
 }) {
   const api = useQxEventApi();
@@ -29,20 +30,25 @@ export default function ResultsTab(props: {
   // Classes are loaded again on stage change or reconnect, the memo avoids reloading the rows when the class stays the same.
   const classId = createMemo(() => classDef()?.id);
 
-  const workingStage = () => props.workingStage();
+  // Stage chosen by the user, the current stage until then or when the chosen one no longer exists.
+  const [selectedStage, setSelectedStage] = createSignal<number | undefined>(undefined);
+  const stage = () => {
+    const s = selectedStage();
+    return s !== undefined && s <= props.eventConfig().stageCount ? s : props.currentStage();
+  };
   const live = createLiveRows({
     args: () => {
-      const stage = workingStage();
+      const s = stage();
       const id = classId();
-      if (status() !== "Connected" || stage === undefined || id === undefined) return undefined;
-      return { eventId: props.eventId, classId: id, stage };
+      if (status() !== "Connected" || s === undefined || id === undefined) return undefined;
+      return { eventId: props.eventId, classId: id, stage: s };
     },
     load: ({ eventId, classId, stage }) => api.listResults(eventId, classId, stage),
   });
   const results = live.rows;
   const stageStart = () => {
-    const stage = workingStage();
-    return stage === undefined ? undefined : props.eventConfig().stages[stage - 1]?.stageStart;
+    const s = stage();
+    return s === undefined ? undefined : props.eventConfig().stages[s - 1]?.stageStart;
   };
   // Ticks only while somebody is on course, the estimated times read it.
   const [now, setNow] = createSignal(Date.now());
@@ -129,7 +135,7 @@ export default function ResultsTab(props: {
   const scheduleReload = createDebounced(live.reload, RESULTS_RELOAD_DELAY_MS);
 
   props.onRecchng(recchng => {
-    const { rows, reload } = applyRecChngToResults(results(), recchng, workingStage(), classId());
+    const { rows, reload } = applyRecChngToResults(results(), recchng, stage(), classId());
     live.setRows(rows);
     if (reload) scheduleReload();
   });
@@ -138,12 +144,20 @@ export default function ResultsTab(props: {
     <div class="flex w-full flex-col items-center justify-center">
       <div class="w-full max-w-7xl space-y-4">
         <div class="flex items-center justify-between">
-          <ClassSelector
-            classDef={classDef}
-            setClassDef={setClassDef}
-            eventId={() => props.eventId}
-            workingStage={workingStage}
-          />
+          <div class="flex items-center gap-3">
+            <ClassSelector
+              classDef={classDef}
+              setClassDef={setClassDef}
+              eventId={() => props.eventId}
+              stage={stage}
+            />
+            <StageSelect
+              stage={stage()}
+              stageCount={props.eventConfig().stageCount}
+              onChange={setSelectedStage}
+              disabled={status() !== "Connected"}
+            />
+          </div>
           <Button
             variant="outline"
             onClick={live.reload}

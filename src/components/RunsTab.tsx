@@ -5,6 +5,7 @@ import { Button } from "~/components/ui/button";
 import { Table, type TableColumn } from "~/components/ui/table";
 import { showToast } from "~/components/ui/toast";
 import { ClassSelector } from "~/components/ClassSelector";
+import { StageSelect } from "~/components/StageSelect";
 import { createFreeStartGaps } from "~/components/freeStartGaps";
 import PrintResultsDialog from "~/components/PrintResultsDialog";
 import RunDetailDialog from "~/components/RunDetailDialog";
@@ -29,6 +30,7 @@ export default function RunsTab(props: {
   eventConfig: () => EventConfig;
   eventRecord: () => EventRecord | undefined;
   workingStage: () => number | undefined;
+  setWorkingStage: (stage: number) => void;
   onRecchng: Listen<RecChng>;
 }) {
   const api = useQxEventApi();
@@ -232,12 +234,20 @@ export default function RunsTab(props: {
     <div class="flex w-full flex-col items-center justify-center">
       <div class="w-full max-w-7xl space-y-4">
         <div class="flex items-center justify-between">
-          <ClassSelector
-            classDef={classDef}
-            setClassDef={setClassDef}
-            eventId={() => props.eventId}
-            workingStage={workingStage}
-          />
+          <div class="flex items-center gap-3">
+            <ClassSelector
+              classDef={classDef}
+              setClassDef={setClassDef}
+              eventId={() => props.eventId}
+              stage={workingStage}
+            />
+            <StageSelect
+              stage={workingStage()}
+              stageCount={props.eventConfig().stageCount}
+              onChange={props.setWorkingStage}
+              disabled={status() !== "Connected"}
+            />
+          </div>
           <div class="flex gap-2 justify-end">
             <Button onClick={openNewRun} disabled={!canEdit() || classId() === undefined || status() !== "Connected"}>
               New entry
