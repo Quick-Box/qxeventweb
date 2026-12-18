@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { freeStartSlots, parseClassDefs, parseClassOverviews } from "./classDef";
+import { formatCourseCode, numberCourseCodes, freeStartSlots, parseClassDefs, parseClassOverviews, parseCourseCodes } from "./classDef";
 
 describe("parseClassDefs", () => {
   it("reads the class start definitions regardless of column name casing", () => {
@@ -38,12 +38,32 @@ describe("freeStartSlots", () => {
 describe("parseClassOverviews", () => {
   it("reads the course and the runner counts, missing ones as empty or zero", () => {
     const result = {
-      fields: [{ name: "id" }, { name: "name" }, { name: "startTimeMin" }, { name: "startIntervalMin" }, { name: "lastStartTimeMin" }, { name: "mapCount" }, { name: "courseName" }, { name: "runners" }, { name: "finished" }],
-      rows: [[7, "H21", 10, 2, 60, 30, "A", 12, "5"], [8, "H35", 10, 2, null, null, null, 0, null]],
+      fields: [{ name: "id" }, { name: "name" }, { name: "startTimeMin" }, { name: "startIntervalMin" }, { name: "lastStartTimeMin" }, { name: "mapCount" }, { name: "courseId" }, { name: "courseName" }, { name: "runners" }, { name: "finished" }],
+      rows: [[7, "H21", 10, 2, 60, 30, 3, "A", 12, "5"], [8, "H35", 10, 2, null, null, null, null, 0, null]],
     } as never;
     expect(parseClassOverviews(result)).toEqual([
-      { id: 7, name: "H21", start: 10, interval: 2, lastStart: 60, mapCount: 30, course: "A", runners: 12, finished: 5 },
-      { id: 8, name: "H35", start: 10, interval: 2, lastStart: 0, mapCount: 0, course: "", runners: 0, finished: 0 },
+      { id: 7, name: "H21", start: 10, interval: 2, lastStart: 60, mapCount: 30, courseId: 3, course: "A", runners: 12, finished: 5 },
+      { id: 8, name: "H35", start: 10, interval: 2, lastStart: 0, mapCount: 0, courseId: undefined, course: "", runners: 0, finished: 0 },
+    ]);
+  });
+});
+
+describe("course codes", () => {
+  it("parses the codes in order", () => {
+    const result = { fields: [{ name: "code" }], rows: [[11], [31], ["45"], [901]] } as never;
+    expect(parseCourseCodes(result)).toEqual([11, 31, 45, 901]);
+  });
+
+  it("formats the start and finish codes", () => {
+    expect([11, 31, 899, 901].map(formatCourseCode)).toEqual(["S1", "31", "899", "F1"]);
+  });
+
+  it("numbers the controls only", () => {
+    expect(numberCourseCodes([11, 155, 149, 901])).toEqual([
+      { seq: undefined, label: "S1" },
+      { seq: 1, label: "155" },
+      { seq: 2, label: "149" },
+      { seq: undefined, label: "F1" },
     ]);
   });
 });

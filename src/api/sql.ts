@@ -35,7 +35,7 @@ export function classOverviewsQuery(stage: number): string {
   const stageId = sqlInt(stage);
   return `SELECT classes.id, classes.name,
       classdefs.startTimeMin, classdefs.startIntervalMin, classdefs.lastStartTimeMin, classdefs.mapCount,
-      courses.name AS courseName,
+      classdefs.courseId, courses.name AS courseName,
       COALESCE(counts.runners, 0) AS runners, COALESCE(counts.finished, 0) AS finished
     FROM classes
     INNER JOIN classdefs ON classdefs.classid = classes.id AND classdefs.stageid = ${stageId}
@@ -48,6 +48,15 @@ export function classOverviewsQuery(stage: number): string {
         GROUP BY competitors.classid
     ) AS counts ON counts.classid = classes.id
     ORDER BY classes.name`;
+}
+
+/** Codes of the course in their order, including the start and finish ones; see `parseCourseCodes`. */
+export function courseCodesQuery(courseId: number): string {
+  return `SELECT codes.code
+    FROM coursecodes
+    INNER JOIN codes ON codes.id = coursecodes.codeId
+    WHERE coursecodes.courseId = ${sqlInt(courseId)}
+    ORDER BY coursecodes.position`;
 }
 
 /** SELECT list of the runs / late entries queries, it has to match `SqlRunnerRowSchema`. */

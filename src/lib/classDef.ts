@@ -15,6 +15,8 @@ export type ClassDef = {
 
 /** A class with its course and the counts of its runners in the stage. */
 export type ClassOverview = ClassDef & {
+  /** Undefined when no course is assigned. */
+  courseId: number | undefined;
   /** Course name, empty when no course is assigned. */
   course: string;
   /** Running runners. */
@@ -45,10 +47,42 @@ export function parseClassOverviews(result: RpcValue): ClassOverview[] {
   const table = createSqlTable(result);
   return Array.from({ length: table.rowCount() }, (_, i) => ({
     ...classDefAt(table, i),
+    courseId: optionalId(table.get(i, "courseId")),
     course: String(table.get(i, "courseName") ?? ""),
     runners: Number(table.get(i, "runners")),
     finished: Number(table.get(i, "finished")),
   }));
+}
+
+function optionalId(value: unknown): number | undefined {
+  return value === null || value === undefined ? undefined : Number(value);
+}
+
+/** QuickEvent's start (S1 = 11) and finish (F1 = 901) punch codes, see its `CodeDef`. */
+const START_PUNCH_CODE = 10;
+const FINISH_PUNCH_CODE = 900;
+const PUNCH_CODE_MIN = 30;
+
+/** Course code as QuickEvent shows it, start and finish ones as S1, F1. */
+export function formatCourseCode(code: number): string {
+  if (code >= FINISH_PUNCH_CODE) return `F${code - FINISH_PUNCH_CODE}`;
+  if (code >= START_PUNCH_CODE && code < PUNCH_CODE_MIN) return `S${code - START_PUNCH_CODE}`;
+  return code.toString();
+}
+
+/** Course code labels with the control sequence numbers, the start and finish codes have none. */
+export function numberCourseCodes(codes: number[]): { seq: number | undefined; label: string }[] {
+  let seq = 0;
+  return codes.map(code => {
+    const label = formatCourseCode(code);
+    return { seq: label === code.toString() ? ++seq : undefined, label };
+  });
+}
+
+/** Parses the result of `courseCodesQuery`. */
+export function parseCourseCodes(result: RpcValue): number[] {
+  const table = createSqlTable(result);
+  return Array.from({ length: table.rowCount() }, (_, i) => Number(table.get(i, "code")));
 }
 
 /** Number of the class start slots, one for each map; up to the last drawn one when the map count is not set. */
