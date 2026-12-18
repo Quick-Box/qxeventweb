@@ -4,6 +4,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "
 import { useQxEventApi } from "~/api/qxeventApi";
 import { cardReadout, type ReadCard } from "~/lib/card";
 import { errorMessage } from "~/lib/reactive";
+import { fullName } from "~/lib/runnerEntry";
 
 /** The run to show the card of. */
 export type CardTarget = {
@@ -20,6 +21,20 @@ export function startDayTime(starttimems: number | undefined, stageStart: Date |
   if (starttimems === undefined || !stageStart) return undefined;
   const date = new Date(stageStart.getTime() + starttimems);
   return date.getHours() * 3600 + date.getMinutes() * 60 + date.getSeconds();
+}
+
+/** Card dialog target of a run in a table of a class in the stage, the stage is in the title with more stages. */
+export function runCardTarget(
+  run: { id: number; lastname?: string; firstname?: string; starttimems?: number },
+  where: { className: string | undefined; stage: number | undefined; stageCount: number; stageStart: Date | undefined },
+): CardTarget {
+  return {
+    runId: run.id,
+    title: [fullName(run.lastname, run.firstname), where.stageCount > 1 && where.stage !== undefined ? `Stage ${where.stage}` : ""]
+      .filter(t => t).join(", "),
+    className: where.className,
+    runStart: startDayTime(run.starttimems, where.stageStart),
+  };
 }
 
 /** Readout of the run's SI card, open while `target` is set; the card is loaded on opening. */
@@ -80,7 +95,7 @@ export default function CardDialog(props: { eventId: number; target: CardTarget 
                   <Show when={readout().courseOk !== undefined}>
                     <div class="flex gap-2">
                       <dt class="text-muted-foreground">Course</dt>
-                      <dd class={readout().courseOk ? "text-(--ok)" : "text-(--error) font-bold"}>
+                      <dd class={readout().courseOk ? "text-ok" : "text-error font-bold"}>
                         {readout().courseOk ? "OK" : "Missing punch"}
                       </dd>
                     </div>
@@ -101,7 +116,7 @@ export default function CardDialog(props: { eventId: number; target: CardTarget 
                       <For each={readout().lines}>
                         {(line) => (
                           <tr
-                            class={line.finish ? "font-bold" : line.missing ? "text-(--error) font-bold" : line.extra ? "text-muted-foreground italic" : undefined}
+                            class={line.finish ? "font-bold" : line.missing ? "text-error font-bold" : line.extra ? "text-muted-foreground italic" : undefined}
                             title={line.missing ? "Course control not punched" : line.extra ? "Punch not on the course" : undefined}
                           >
                             <td>{line.label}</td>

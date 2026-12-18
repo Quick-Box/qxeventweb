@@ -1,4 +1,4 @@
-import { createEffect, createMemo, createSignal, onCleanup, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, onCleanup } from "solid-js";
 import { useWsClient } from "~/context/WsClient";
 import { useQxEventApi } from "~/api/qxeventApi";
 import { Button } from "~/components/ui/button";
@@ -6,7 +6,7 @@ import { Table, type TableColumn } from "~/components/ui/table";
 import { ClassSelector } from "~/components/ClassSelector";
 import { StageSelect } from "~/components/StageSelect";
 import { ResultStatusBadge } from "~/components/ResultStatusBadge";
-import CardDialog, { startDayTime, type CardTarget } from "~/components/CardDialog";
+import CardDialog, { runCardTarget, type CardTarget } from "~/components/CardDialog";
 import type { ClassDef } from "~/lib/classDef";
 import { createDebounced, createLiveRows } from "~/lib/reactive";
 import { formatStartTime, fullName } from "~/lib/runnerEntry";
@@ -77,12 +77,9 @@ export default function ResultsTab(props: {
   };
 
   const [cardTarget, setCardTarget] = createSignal<CardTarget | undefined>(undefined);
-  const showCard = (row: ResultRow) => setCardTarget({
-    runId: row.id,
-    title: [fullName(row.lastname, row.firstname), props.eventConfig().stageCount > 1 ? `Stage ${stage()}` : ""].filter(t => t).join(", "),
-    className: classDef()?.name,
-    runStart: startDayTime(row.starttimems, stageStart()),
-  });
+  const showCard = (row: ResultRow) => setCardTarget(runCardTarget(row, {
+    className: classDef()?.name, stage: stage(), stageCount: props.eventConfig().stageCount, stageStart: stageStart(),
+  }));
 
   const best = createMemo(() => bestTimems(results()));
 
@@ -134,16 +131,7 @@ export default function ResultsTab(props: {
     {
       key: "status",
       header: "Status",
-      // Clicking the status shows the card it is checked by.
-      cell: (row) => (
-        <Show when={resultStatus(row)}>
-          {status => (
-            <button type="button" class="cursor-pointer" title="Show card" onClick={() => showCard(row)}>
-              <ResultStatusBadge status={status()} />
-            </button>
-          )}
-        </Show>
-      ),
+      cell: (row) => <ResultStatusBadge status={resultStatus(row)} title="Show card" onClick={() => showCard(row)} />,
       sortable: false,
       align: "center",
       width: "64px",

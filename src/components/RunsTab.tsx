@@ -10,6 +10,7 @@ import { createFreeStartGaps } from "~/components/freeStartGaps";
 import ClassesDialog from "~/components/ClassesDialog";
 import PrintResultsDialog from "~/components/PrintResultsDialog";
 import RunDetailDialog from "~/components/RunDetailDialog";
+import CardDialog, { runCardTarget, type CardTarget } from "~/components/CardDialog";
 import { createStartTimeDrag } from "~/components/startTimeDrag";
 import { ResultStatusBadge } from "~/components/ResultStatusBadge";
 import { freeStartSlots, type ClassDef } from "~/lib/classDef";
@@ -131,6 +132,12 @@ export default function RunsTab(props: {
 
   const runTime = (row: RunRow) => isFinished(row) ? row.timems : undefined;
 
+  const [cardTarget, setCardTarget] = createSignal<CardTarget | undefined>(undefined);
+  const showCard = (row: RunRow) => setCardTarget(runCardTarget(row, {
+    className: classDef()?.name, stage: workingStage(), stageCount: props.eventConfig().stageCount,
+    stageStart: props.eventConfig().stages[(workingStage() ?? 0) - 1]?.stageStart,
+  }));
+
   const columns: TableColumn<RunRow>[] = [
     {
       key: "isrunning",
@@ -213,7 +220,7 @@ export default function RunsTab(props: {
     {
       key: "status",
       header: "Status",
-      cell: (row) => <ResultStatusBadge status={runStatus(row)} />,
+      cell: (row) => <ResultStatusBadge status={runStatus(row)} title="Show card" onClick={() => showCard(row)} />,
       sortFn: (a, b) => compareOptional(runStatus(a), runStatus(b)),
       align: "center",
       width: "100px",
@@ -342,6 +349,8 @@ export default function RunsTab(props: {
             setNewRun(undefined);
           }}
         />
+
+        <CardDialog eventId={props.eventId} target={cardTarget()} onClose={() => setCardTarget(undefined)} />
       </div>
     </div>
   );
