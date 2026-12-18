@@ -2,6 +2,7 @@ import { createEffect, createSignal, For, on, Show } from "solid-js";
 import { Button } from "~/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "~/components/ui/dialog";
 import { useQxEventApi } from "~/api/qxeventApi";
+import { ResultStatusBadge } from "~/components/ResultStatusBadge";
 import { cardReadout, type ReadCard } from "~/lib/card";
 import { errorMessage } from "~/lib/reactive";
 import { fullName } from "~/lib/runnerEntry";
@@ -94,9 +95,9 @@ export default function CardDialog(props: { eventId: number; target: CardTarget 
                   <div class="flex gap-2"><dt class="text-muted-foreground">Start</dt><dd>{readout().start ?? "—"}</dd></div>
                   <Show when={readout().courseOk !== undefined}>
                     <div class="flex gap-2">
-                      <dt class="text-muted-foreground">Course</dt>
-                      <dd class={readout().courseOk ? "text-ok" : "text-error font-bold"}>
-                        {readout().courseOk ? "OK" : "Missing punch"}
+                      <dt class="text-muted-foreground">Status</dt>
+                      <dd title={readout().courseOk ? undefined : "Missing punch"}>
+                        <ResultStatusBadge status={readout().courseOk ? "OK" : "MP"} />
                       </dd>
                     </div>
                   </Show>
