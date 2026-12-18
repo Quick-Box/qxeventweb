@@ -15,10 +15,19 @@ export type CardTarget = {
   runStart: number | undefined;
 };
 
+/** Seconds since midnight of the run's start, undefined without the start or the stage start. */
+export function startDayTime(starttimems: number | undefined, stageStart: Date | undefined): number | undefined {
+  if (starttimems === undefined || !stageStart) return undefined;
+  const date = new Date(stageStart.getTime() + starttimems);
+  return date.getHours() * 3600 + date.getMinutes() * 60 + date.getSeconds();
+}
+
 /** Readout of the run's SI card, open while `target` is set; the card is loaded on opening. */
 export default function CardDialog(props: { eventId: number; target: CardTarget | undefined; onClose: () => void }) {
   const api = useQxEventApi();
   const [card, setCard] = createSignal<ReadCard | undefined>(undefined);
+  /** Codes of the run's course, the card is checked against them; undefined when they failed to load. */
+  const [courseCodes, setCourseCodes] = createSignal<number[] | undefined>(undefined);
   const [loading, setLoading] = createSignal(false);
   const [error, setError] = createSignal<string | undefined>(undefined);
   let request = 0;
@@ -32,10 +41,13 @@ export default function CardDialog(props: { eventId: number; target: CardTarget 
     setShown(target);
     const req = ++request;
     setCard(undefined);
+    setCourseCodes(undefined);
     setError(undefined);
     setLoading(true);
-    api.getRunCard(props.eventId, runId)
-      .then(result => { if (req === request) setCard(result); })
+    // The card is shown unchecked when the course fails to load.
+    const codes = api.listRunCourseCodes(props.eventId, runId).catch(() => undefined);
+    Promise.all([api.getRunCard(props.eventId, runId), codes])
+      .then(([result, codes]) => { if (req === request) { setCard(result); setCourseCodes(codes); } })
       .catch(e => { if (req === request) setError(errorMessage(e)); })
       .finally(() => { if (req === request) setLoading(false); });
   }));
@@ -55,7 +67,7 @@ export default function CardDialog(props: { eventId: number; target: CardTarget 
           }
         >
           {(card) => {
-            const readout = () => cardReadout(card(), shown()?.runStart);
+            const readout = () => cardReadout(card(), shown()?.runStart, courseCodes());
             return (
               <div class="space-y-2">
                 <dl class="flex flex-wrap gap-x-6 gap-y-1 text-sm tabular-nums">
@@ -65,6 +77,14 @@ export default function CardDialog(props: { eventId: number; target: CardTarget 
                   <div class="flex gap-2"><dt class="text-muted-foreground">SI</dt><dd>{card().siid}</dd></div>
                   <div class="flex gap-2"><dt class="text-muted-foreground">Check</dt><dd>{readout().check ?? "—"}</dd></div>
                   <div class="flex gap-2"><dt class="text-muted-foreground">Start</dt><dd>{readout().start ?? "—"}</dd></div>
+                  <Show when={readout().courseOk !== undefined}>
+                    <div class="flex gap-2">
+                      <dt class="text-muted-foreground">Course</dt>
+                      <dd class={readout().courseOk ? "text-(--ok)" : "text-(--error) font-bold"}>
+                        {readout().courseOk ? "OK" : "Missing punch"}
+                      </dd>
+                    </div>
+                  </Show>
                 </dl>
                 <div class="max-h-[60vh] overflow-y-auto pr-3 [scrollbar-gutter:stable]">
                   <table class="w-full text-sm tabular-nums">
@@ -80,10 +100,13 @@ export default function CardDialog(props: { eventId: number; target: CardTarget 
                     <tbody>
                       <For each={readout().lines}>
                         {(line) => (
-                          <tr class={line.finish ? "font-bold" : undefined}>
+                          <tr
+                            class={line.finish ? "font-bold" : line.missing ? "text-(--error) font-bold" : line.extra ? "text-muted-foreground italic" : undefined}
+                            title={line.missing ? "Course control not punched" : line.extra ? "Punch not on the course" : undefined}
+                          >
                             <td>{line.label}</td>
                             <td class="text-right">{line.code ?? ""}</td>
-                            <td class="text-right">{line.time ?? "—"}</td>
+                            <td class="text-right">{line.missing ? "missing" : line.time ?? "—"}</td>
                             <td class="text-right">{line.elapsed ?? ""}</td>
                             <td class="text-right">{line.split ?? ""}</td>
                           </tr>

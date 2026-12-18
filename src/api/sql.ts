@@ -59,6 +59,18 @@ export function courseCodesQuery(courseId: number): string {
     ORDER BY coursecodes.position`;
 }
 
+/** Codes of the run's course in its stage in their order, including the start and finish ones; see `parseCourseCodes`. */
+export function runCourseCodesQuery(runId: number): string {
+  return `SELECT codes.code
+    FROM runs
+    INNER JOIN competitors ON competitors.id = runs.competitorId
+    INNER JOIN classdefs ON classdefs.classId = competitors.classId AND classdefs.stageId = runs.stageId
+    INNER JOIN coursecodes ON coursecodes.courseId = classdefs.courseId
+    INNER JOIN codes ON codes.id = coursecodes.codeId
+    WHERE runs.id = ${sqlInt(runId)}
+    ORDER BY coursecodes.position`;
+}
+
 /** SELECT list of the runs / late entries queries, it has to match `SqlRunnerRowSchema`. */
 const RUNNER_ROW_COLUMNS = `runs.id AS run_id, runs.siid, runs.starttimems,
   competitors.id AS competitor_id, competitors.firstname, competitors.lastname, competitors.registration,

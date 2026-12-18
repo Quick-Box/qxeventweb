@@ -25,7 +25,7 @@ import {
   type EventRecord,
   type EventTableRecord,
 } from "~/schema/event-record-schema";
-import { CONFIG_QUERY, RENTED_CARDS_QUERY, classOverviewsQuery, classRunsQuery, courseCodesQuery, classesQuery, competitorRunIdsQuery, competitorRunsQuery, lateEntriesQuery, registrationQuery, resultsQuery, runCardQuery, runsQuery, searchRegistrationsQuery, stageResultsQuery } from "./sql";
+import { CONFIG_QUERY, RENTED_CARDS_QUERY, classOverviewsQuery, classRunsQuery, courseCodesQuery, classesQuery, competitorRunIdsQuery, competitorRunsQuery, lateEntriesQuery, registrationQuery, resultsQuery, runCardQuery, runCourseCodesQuery, runsQuery, searchRegistrationsQuery, stageResultsQuery } from "./sql";
 
 /** Parses the `eventRecord` result or the `eventRecordChng` signal param. */
 export function parseEventRecord(value: unknown): EventRecord {
@@ -142,6 +142,10 @@ export function useQxEventApi() {
       const table = createSqlTable(await query(eventId, RENTED_CARDS_QUERY));
       return Array.from({ length: table.rowCount() }, (_, i) => parse(number(), table.get(i, "siid")));
     },
+
+    /** Codes of the run's course in its stage, empty when the class has no course; see `runCourseCodesQuery`. */
+    listRunCourseCodes: async (eventId: number, runId: number): Promise<number[]> =>
+      parseCourseCodes(await query(eventId, runCourseCodesQuery(runId))),
 
     /** The last card read out for the run, undefined when there is none. */
     getRunCard: async (eventId: number, runId: number): Promise<ReadCard | undefined> =>

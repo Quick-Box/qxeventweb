@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cardReadout, formatDayTime, formatInterval, parsePunches, siInterval, type ReadCard } from "./card";
+import { cardReadout, formatDayTime, formatInterval, matchCourse, parsePunches, siInterval, type ReadCard } from "./card";
 
 describe("parsePunches", () => {
   it("parses the QuickEvent punches JSON", () => {
@@ -70,5 +70,67 @@ describe("cardReadout", () => {
     const readout = cardReadout({ ...card, starttime: undefined, finishtime: undefined }, undefined);
     expect(readout.start).toBeUndefined();
     expect(readout.lines.at(-1)).toEqual({ label: "Finish", code: undefined, time: undefined, finish: true });
+  });
+});
+
+describe("matchCourse", () => {
+  it("matches the controls in order, skipping the extra punches", () => {
+    expect(matchCourse([31, 99, 32, 33], [31, 32, 33])).toEqual([0, 2, 3]);
+  });
+
+  it("finds the punches out of order missing", () => {
+    expect(matchCourse([32, 31, 33], [31, 32, 33])).toEqual([1, undefined, 2]);
+  });
+
+  it("matches the most controls when one is missing", () => {
+    // A greedy match of 31 at the end would leave all the other controls missing.
+    expect(matchCourse([32, 33, 34, 31], [31, 32, 33, 34])).toEqual([undefined, 0, 1, 2]);
+  });
+
+  it("matches the repeated codes", () => {
+    expect(matchCourse([31, 32, 31, 33], [31, 33, 31])).toEqual([0, 3, undefined]);
+    expect(matchCourse([31, 31], [31, 31])).toEqual([0, 1]);
+  });
+
+  it("takes all controls missing without punches", () => {
+    expect(matchCourse([], [31, 32])).toEqual([undefined, undefined]);
+  });
+});
+
+describe("cardReadout course check", () => {
+  const punches = [{ code: 31, time: 36060, msec: 0 }, { code: 50, time: 36100, msec: 0 }, { code: 32, time: 36200, msec: 0 }];
+  const card: ReadCard = { id: 1, siid: 123, starttime: 36000, finishtime: 36300, punches };
+
+  it("is OK with the extra punches, they have no number and no split", () => {
+    const readout = cardReadout(card, undefined, [11, 31, 32, 901]);
+    expect(readout.courseOk).toBe(true);
+    expect(readout.lines.map(line => [line.label, line.code, line.extra, line.split])).toEqual([
+      ["1", 31, undefined, "1:00"],
+      ["", 50, true, undefined],
+      ["2", 32, undefined, "2:20"],
+      ["Finish", undefined, undefined, "1:40"],
+    ]);
+    expect(readout.lines[1].elapsed).toBe("1:40");
+  });
+
+  it("lists the course controls, the missing ones red, the extra punches before the next punched control", () => {
+    const readout = cardReadout({ ...card, punches: [...punches, { code: 60, time: 36250, msec: 0 }] }, undefined, [30, 31, 40, 32, 41]);
+    expect(readout.courseOk).toBe(false);
+    expect(readout.lines.map(line => [line.label, line.code, line.missing ?? line.extra ?? false])).toEqual([
+      ["1", 30, true],
+      ["2", 31, false],
+      ["3", 40, true],
+      ["", 50, true],
+      ["4", 32, false],
+      ["5", 41, true],
+      ["", 60, true],
+      ["Finish", undefined, false],
+    ]);
+  });
+
+  it("is not checked without the course", () => {
+    expect(cardReadout(card, undefined, undefined).courseOk).toBeUndefined();
+    expect(cardReadout(card, undefined, []).courseOk).toBeUndefined();
+    expect(cardReadout(card, undefined, []).lines.some(line => line.extra)).toBe(false);
   });
 });

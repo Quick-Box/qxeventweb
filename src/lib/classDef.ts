@@ -63,6 +63,11 @@ const START_PUNCH_CODE = 10;
 const FINISH_PUNCH_CODE = 900;
 const PUNCH_CODE_MIN = 30;
 
+/** Whether the code is a control one, not a start or finish one. */
+export function isControlCode(code: number): boolean {
+  return code >= PUNCH_CODE_MIN && code < FINISH_PUNCH_CODE;
+}
+
 /** Course code as QuickEvent shows it, start and finish ones as S1, F1. */
 export function formatCourseCode(code: number): string {
   if (code >= FINISH_PUNCH_CODE) return `F${code - FINISH_PUNCH_CODE}`;

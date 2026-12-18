@@ -12,7 +12,7 @@ import { TextField, TextFieldErrorMessage, TextFieldInput, TextFieldLabel } from
 import { showToast } from "~/components/ui/toast";
 import { ResultStatusBadge } from "~/components/ResultStatusBadge";
 import { RegistrationSearch } from "~/components/RegistrationSearch";
-import CardDialog, { type CardTarget } from "~/components/CardDialog";
+import CardDialog, { startDayTime, type CardTarget } from "~/components/CardDialog";
 import { useQxEventApi, type Registration } from "~/api/qxeventApi";
 import { errorMessage } from "~/lib/reactive";
 import { compareOptional, formatStartTime, fullName } from "~/lib/runnerEntry";
@@ -53,13 +53,6 @@ function DetailItem(props: { label: string; children: JSX.Element }) {
       <dd class="text-right font-medium">{props.children}</dd>
     </div>
   );
-}
-
-/** Seconds since midnight of the run's start, undefined without the start or the stage start. */
-function startDayTime(starttimems: number | undefined, stageStart: Date | undefined): number | undefined {
-  if (starttimems === undefined || !stageStart) return undefined;
-  const date = new Date(stageStart.getTime() + starttimems);
-  return date.getHours() * 3600 + date.getMinutes() * 60 + date.getSeconds();
 }
 
 /**

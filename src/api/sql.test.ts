@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { classOverviewsQuery, classRunsQuery, classesQuery, competitorRunIdsQuery, competitorRunsQuery, lateEntriesQuery, registrationQuery, resultsQuery, runCardQuery, runsQuery, globPattern, searchRegistrationsQuery, sqlQuotedString, stageResultsQuery } from "./sql";
+import { classOverviewsQuery, classRunsQuery, classesQuery, competitorRunIdsQuery, competitorRunsQuery, lateEntriesQuery, registrationQuery, resultsQuery, runCardQuery, runCourseCodesQuery, runsQuery, globPattern, searchRegistrationsQuery, sqlQuotedString, stageResultsQuery } from "./sql";
 
 describe("sqlQuotedString", () => {
   it("doubles single quotes", () => {
@@ -29,6 +29,13 @@ describe("queries", () => {
     expect(runCardQuery(42)).toContain("WHERE runId = 42");
     expect(runCardQuery(42)).toContain("ORDER BY id DESC");
     expect(() => runCardQuery(NaN)).toThrow();
+  });
+
+  it("select the course codes of the run in order", () => {
+    expect(runCourseCodesQuery(42)).toContain("WHERE runs.id = 42");
+    expect(runCourseCodesQuery(42)).toContain("classdefs.stageId = runs.stageId");
+    expect(runCourseCodesQuery(42)).toContain("ORDER BY coursecodes.position");
+    expect(() => runCourseCodesQuery(NaN)).toThrow();
   });
 
   it("select runs of the competitor in all the stages", () => {
