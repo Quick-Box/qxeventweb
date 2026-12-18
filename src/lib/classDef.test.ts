@@ -36,14 +36,14 @@ describe("freeStartSlots", () => {
 });
 
 describe("parseClassOverviews", () => {
-  it("reads the runner counts, missing ones as zero", () => {
+  it("reads the course and the runner counts, missing ones as empty or zero", () => {
     const result = {
-      fields: [{ name: "id" }, { name: "name" }, { name: "startTimeMin" }, { name: "startIntervalMin" }, { name: "lastStartTimeMin" }, { name: "mapCount" }, { name: "runners" }, { name: "finished" }],
-      rows: [[7, "H21", 10, 2, 60, 30, 12, "5"], [8, "H35", 10, 2, null, null, 0, null]],
+      fields: [{ name: "id" }, { name: "name" }, { name: "startTimeMin" }, { name: "startIntervalMin" }, { name: "lastStartTimeMin" }, { name: "mapCount" }, { name: "courseName" }, { name: "runners" }, { name: "finished" }],
+      rows: [[7, "H21", 10, 2, 60, 30, "A", 12, "5"], [8, "H35", 10, 2, null, null, null, 0, null]],
     } as never;
     expect(parseClassOverviews(result)).toEqual([
-      { id: 7, name: "H21", start: 10, interval: 2, lastStart: 60, mapCount: 30, runners: 12, finished: 5 },
-      { id: 8, name: "H35", start: 10, interval: 2, lastStart: 0, mapCount: 0, runners: 0, finished: 0 },
+      { id: 7, name: "H21", start: 10, interval: 2, lastStart: 60, mapCount: 30, course: "A", runners: 12, finished: 5 },
+      { id: 8, name: "H35", start: 10, interval: 2, lastStart: 0, mapCount: 0, course: "", runners: 0, finished: 0 },
     ]);
   });
 });

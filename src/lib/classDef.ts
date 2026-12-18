@@ -13,8 +13,10 @@ export type ClassDef = {
   mapCount: number;
 };
 
-/** A class with the counts of its runners in the stage. */
+/** A class with its course and the counts of its runners in the stage. */
 export type ClassOverview = ClassDef & {
+  /** Course name, empty when no course is assigned. */
+  course: string;
   /** Running runners. */
   runners: number;
   /** Running runners with a run time. */
@@ -43,6 +45,7 @@ export function parseClassOverviews(result: RpcValue): ClassOverview[] {
   const table = createSqlTable(result);
   return Array.from({ length: table.rowCount() }, (_, i) => ({
     ...classDefAt(table, i),
+    course: String(table.get(i, "courseName") ?? ""),
     runners: Number(table.get(i, "runners")),
     finished: Number(table.get(i, "finished")),
   }));

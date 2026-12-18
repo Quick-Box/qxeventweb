@@ -77,6 +77,13 @@ export default function ClassesDialog(props: {
       align: "right",
       width: "90px",
     },
+    {
+      key: "course",
+      header: "Course",
+      cell: row => row.course,
+      sortFn: (a, b) => a.course.localeCompare(b.course),
+      width: "100px",
+    },
   ];
 
   return (
@@ -100,7 +107,7 @@ export default function ClassesDialog(props: {
             sortable={true}
             globalFilter={true}
             onRowClick={(row: ClassOverview) => {
-              const { runners: _runners, finished: _finished, ...classDef } = row;
+              const { course: _course, runners: _runners, finished: _finished, ...classDef } = row;
               props.onSelect(classDef);
               props.onClose();
             }}
