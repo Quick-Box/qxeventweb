@@ -116,7 +116,7 @@ export default function CardDialog(props: { eventId: number; target: CardTarget 
                       <For each={readout().lines}>
                         {(line) => (
                           <tr
-                            class={line.finish ? "font-bold" : line.missing ? "text-error font-bold" : line.extra ? "text-muted-foreground italic" : undefined}
+                            class={line.finish ? "font-bold" : line.missing ? "text-error font-bold" : line.extra ? "text-warn italic" : undefined}
                             title={line.missing ? "Course control not punched" : line.extra ? "Punch not on the course" : undefined}
                           >
                             <td>{line.label}</td>
