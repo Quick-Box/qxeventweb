@@ -1,7 +1,7 @@
 import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
 import { useWsClient } from "~/context/WsClient";
 import { useQxEventApi } from "~/api/qxeventApi";
-import { Button } from "~/components/ui/button";
+import { HamburgerMenu } from "~/components/ui/hamburger-menu";
 import { Table, type TableColumn } from "~/components/ui/table";
 import { showToast } from "~/components/ui/toast";
 import { ClassSelector } from "~/components/ClassSelector";
@@ -251,25 +251,33 @@ export default function RunsTab(props: {
             />
           </div>
           <div class="flex gap-2 justify-end">
-            <Button onClick={openNewRun} disabled={!canEdit() || classId() === undefined || status() !== "Connected"}>
-              New entry
-            </Button>
-            <Button variant="outline" onClick={() => setPrintOpen(true)} disabled={workingStage() === undefined || status() !== "Connected"}>
-              Print results
-            </Button>
-            <Button variant="outline" onClick={() => setClassesOpen(true)} disabled={workingStage() === undefined || status() !== "Connected"}>
-              Classes
-            </Button>
-            <Button
-              variant="outline"
-              onClick={() => {
-                live.reload();
-                rented.reload();
-              }}
-              disabled={live.loading() || classId() === undefined || status() !== "Connected"}
-            >
-              {live.loading() ? "Loading..." : "Refresh"}
-            </Button>
+            <HamburgerMenu
+              items={[
+                {
+                  label: "New entry",
+                  onClick: openNewRun,
+                  disabled: !canEdit() || classId() === undefined || status() !== "Connected",
+                },
+                {
+                  label: "Print results",
+                  onClick: () => setPrintOpen(true),
+                  disabled: workingStage() === undefined || status() !== "Connected",
+                },
+                {
+                  label: "Classes",
+                  onClick: () => setClassesOpen(true),
+                  disabled: workingStage() === undefined || status() !== "Connected",
+                },
+                {
+                  label: live.loading() ? "Loading..." : "Refresh",
+                  onClick: () => {
+                    live.reload();
+                    rented.reload();
+                  },
+                  disabled: live.loading() || classId() === undefined || status() !== "Connected",
+                },
+              ]}
+            />
           </div>
         </div>
 
