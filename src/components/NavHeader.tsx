@@ -1,7 +1,6 @@
 import { JSX, createSignal, Accessor } from "solid-js";
 
 import { A } from "@solidjs/router";
-import PrefetchLink from "./PrefetchLink";
 import closeMenuIcon from "../../assets/close.svg";
 import darkModeIcon from "../../assets/moon.svg";
 import lightModeIcon from "../../assets/sun.svg";
@@ -23,16 +22,10 @@ const NavHeader = (props?: { currentStage?: Accessor<number> }): JSX.Element => 
   const routes: Array<{
     name: string;
     to: string;
-    file?: string;
   }> = [
     // {
     //   name: "Home",
     //   to: "/",
-    // },
-    // {
-    //   name: "Table Demo",
-    //   to: "/table-demo",
-    //   file: "TableDemo",
     // },
     {
       name: "Events",
@@ -76,13 +69,13 @@ const NavHeader = (props?: { currentStage?: Accessor<number> }): JSX.Element => 
             {routes.map((link) => {
               return (
                 <li class="ml-4 flex h-fit w-fit">
-                  <PrefetchLink
-                    to={link.to}
-                    file={link.name}
+                  <A
+                    href={link.to}
                     onClick={toggleHamburgerMenu}
+                    class="border-b-2 border-b-highlight transition hover:text-highlight"
                   >
                     {link.name}
-                  </PrefetchLink>
+                  </A>
                 </li>
               );
             })}
@@ -98,9 +91,9 @@ const NavHeader = (props?: { currentStage?: Accessor<number> }): JSX.Element => 
         {routes.map((route) => {
           return (
             <li class="ml-4 flex">
-              <PrefetchLink to={route.to} file={route.file ?? route.name}>
+              <A href={route.to} class="border-b-2 border-b-highlight transition hover:text-highlight">
                 {route.name}
-              </PrefetchLink>
+              </A>
             </li>
           );
         })}
