@@ -61,7 +61,7 @@ const OpenedEvent = (props: EventProps) => {
             </TabsList>
 
             <TabsContent value="event-info" class="space-y-4">
-              <EventInfoTab eventConfig={eventConfig} eventRecord={eventRecord} />
+              <EventInfoTab eventId={eventId} eventConfig={eventConfig} eventRecord={eventRecord} />
             </TabsContent>
 
             <TabsContent value="start" class="space-y-4">

@@ -38,9 +38,9 @@ export function fileName(text: string): string {
   return text.replace(/[\\/:*?"<>|\x00-\x1f]/g, "_").trim() || "file";
 }
 
-/** Saves the text as a file through the browser's download. */
-export function downloadFile(content: string, name: string, type: string): void {
-  const url = URL.createObjectURL(new Blob([content], { type: `${type};charset=utf-8` }));
+/** Saves the content as a file through the browser's download. */
+export function downloadFile(content: BlobPart, name: string, type: string): void {
+  const url = URL.createObjectURL(new Blob([content], { type }));
   const link = document.createElement("a");
   link.href = url;
   link.download = name;

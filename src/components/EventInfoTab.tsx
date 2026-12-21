@@ -1,15 +1,78 @@
+import { createSignal, Show } from "solid-js";
+import { useQxEventApi } from "~/api/qxeventApi";
+import { HamburgerMenu } from "~/components/ui/hamburger-menu";
+import { showToast } from "~/components/ui/toast";
+import { useAuth } from "~/context/AuthContext";
+import { useWsClient } from "~/context/WsClient";
 import { EventConfig, eventDate, eventName, eventPlace, eventTime } from "~/lib/eventConfig";
+import { downloadFile, fileName } from "~/lib/printHtml";
+import { snapshotFileTitle } from "~/lib/pullDb";
+import { errorMessage } from "~/lib/reactive";
 import type { EventRecord } from "~/schema/event-record-schema";
 
 interface EventInfoProps {
+  eventId: () => number;
   eventConfig: EventConfig;
   eventRecord: () => EventRecord | undefined;
 }
 
-const EventInfoTab = ({ eventConfig, eventRecord }: EventInfoProps) => {
+const EventInfoTab = ({ eventId, eventConfig, eventRecord }: EventInfoProps) => {
+  const api = useQxEventApi();
+  const { status } = useWsClient();
+  const { user } = useAuth();
+  /** Downloaded part of the QBE file, 0 to 1, undefined when no download is running. */
+  const [progress, setProgress] = createSignal<number>();
+  const downloading = () => progress() !== undefined;
+  const percent = () => Math.floor((progress() ?? 0) * 100);
+
+  const downloadQbe = async () => {
+    const id = eventId();
+    const name = eventName(eventConfig, eventRecord()) || `event-${id}`;
+    setProgress(0);
+    try {
+      const { data, created } = await api.downloadEventDb(id, setProgress);
+      downloadFile(data, `${fileName(snapshotFileTitle(name, created))}.qbe`, "application/octet-stream");
+    } catch (error) {
+      showToast({ title: "Download QBE error", description: errorMessage(error), variant: "destructive" });
+    } finally {
+      setProgress(undefined);
+    }
+  };
+
   return (
     <div class="shadow-lg rounded-lg p-6">
-      <h2 class="text-2xl font-semibold mb-4">Event Information</h2>
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="text-2xl font-semibold">Event Information</h2>
+        <HamburgerMenu
+          items={[
+            {
+              label: "Download QBE",
+              onClick: downloadQbe,
+              // qxeventd provides the event DB to signed-in users only
+              disabled: !user() || downloading() || status() !== "Connected",
+            },
+          ]}
+        />
+      </div>
+
+      <Show when={downloading()}>
+        <div class="mb-4">
+          <div class="mb-1 flex justify-between text-sm">
+            <span>{percent() === 0 ? "Preparing QBE..." : "Downloading QBE..."}</span>
+            <span>{percent()} %</span>
+          </div>
+          <div
+            class="h-2 w-full overflow-hidden rounded-full bg-muted"
+            role="progressbar"
+            aria-label="Download QBE"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={percent()}
+          >
+            <div class="h-full bg-primary" style={{ width: `${percent()}%` }} />
+          </div>
+        </div>
+      </Show>
 
       <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div>

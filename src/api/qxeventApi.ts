@@ -1,5 +1,5 @@
 import type { RpcValue } from "libshv-js";
-import { number, parse, string } from "valibot";
+import { instance, number, parse, string } from "valibot";
 
 import { useAppConfig } from "~/context/AppConfig";
 import { useWsClient } from "~/context/WsClient";
@@ -11,6 +11,7 @@ import { parseClassDefs, parseClassOverviews, parseCourseCodes, type ClassDef, t
 import { optionalNumber, parseClassResultRows, parseResultRows, rankResults, type ResultRow } from "~/lib/results";
 import { deleteCompetitorRpcParams, insertCompetitorRpcParams, insertCompetitorRunsRpcParams, saveCompetitorRunsRpcParams, swapStartsRpcParams, updateRunRpcParams, type RunChange } from "~/lib/runEdit";
 import { parseReadCard, type ReadCard } from "~/lib/card";
+import { inflate, parseSnapshotStat, readChunks } from "~/lib/pullDb";
 import { parseRunRows, parseStageRunRows, sortRuns, type RunRow } from "~/lib/runs";
 import { lateEntryRpcParams, parseRunnerEntryRows, parseRunnerRows, type LateEntry, type RunnerEntryRow } from "~/lib/runnerEntry";
 import {
@@ -83,6 +84,23 @@ export function useQxEventApi() {
       parse(OpenEventResultSchema, rpcMapToObject(await callEventCtl("openEvent", eventIdParam(eventId)))).mount_point,
 
     // Event DB
+
+    /** Snapshot of the event DB as a QuickEvent *.qbe file (SQLite database), shared with the users downloading it
+     * at the same time, so it can be older than this call, see `created`. For signed-in users only.
+     * @param onProgress see `readChunks` */
+    downloadEventDb: async (eventId: number, onProgress?: (done: number) => void): Promise<{ data: ArrayBuffer; created: Date }> => {
+      const path = `${config.eventApiPath(eventId)}/pullDb`;
+      await call(path, "snapshot");
+      const stat = parseSnapshotStat(await call(path, "stat"));
+      const created = new Date(Date.now() - stat.ageMsec);
+      const chunks = await readChunks(
+        stat,
+        // Fails when the snapshot was replaced meanwhile
+        async (offset, size) => parse(instance(ArrayBuffer), await call(path, "read", [offset, size, stat.generation])),
+        onProgress,
+      );
+      return { data: await inflate(chunks), created };
+    },
 
     readEventConfig: async (eventId: number): Promise<EventConfig> =>
       parseEventConfig(await query(eventId, CONFIG_QUERY)),

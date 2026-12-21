@@ -67,7 +67,7 @@ export default function PrintResultsDialog(props: {
       const fileTitle = props.stageCount > 1 ? `${title} - E${stage} results` : `${title} - results`;
       props.onClose();
       if (output === "print") await printHtml(html, fileTitle);
-      else downloadFile(html, `${fileName(fileTitle)}.html`, "text/html");
+      else downloadFile(html, `${fileName(fileTitle)}.html`, "text/html;charset=utf-8");
     } catch (error) {
       showToast({ title: "Results error", description: errorMessage(error), variant: "destructive" });
     } finally {
