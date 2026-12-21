@@ -12,6 +12,8 @@ const EventConfigSchema = v.object({
 export const EventRecordSchema = v.object({
   id: v.number(),
   name: v.optional(v.string()),
+  /** `event.place` in the event DB config */
+  place: v.optional(v.string()),
   /** Local date of the event start, `YYYY-MM-DD` */
   date: v.optional(v.string()),
   /** Local time of the event start, `HH:MM:SS` */
@@ -25,6 +27,8 @@ export const EventRecordSchema = v.object({
 export const EventTableRecordSchema = v.object({
   id: v.number(),
   name: v.optional(v.string()),
+  /** `event.place` in the event DB config */
+  place: v.optional(v.string()),
   /** Local date of the event start, `YYYY-MM-DD` */
   date: v.optional(v.string()),
   /** Local time of the event start, `HH:MM:SS` */

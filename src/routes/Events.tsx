@@ -188,7 +188,7 @@ function EventsTable() {
   };
 
   // Table columns configuration with sorting - optimized for mobile
-  const columns: TableColumn<EventTableRecord>[] = [
+  const allColumns: TableColumn<EventTableRecord>[] = [
     {
       key: "id",
       header: "ID",
@@ -203,7 +203,12 @@ function EventsTable() {
       key: "name",
       header: "Name",
       cell: (rec: EventTableRecord) => {
-        return <span class="text-sm" title={rec.name}><a href={`event/${rec.id}`}>{rec.name}</a></span>;
+        return (
+          <div class="text-sm leading-tight">
+            <a href={`event/${rec.id}`} title={rec.name}>{rec.name}</a>
+            {rec.place && <div class="text-xs opacity-60" title={rec.place}>{rec.place}</div>}
+          </div>
+        );
       },
       sortable: true,
     },
@@ -259,6 +264,9 @@ function EventsTable() {
       width: "60px",
     },
   ];
+  // Anonymous users cannot edit any event, the Edit column is pointless for them.
+  const columns = createMemo(() =>
+    user() ? allColumns : allColumns.filter(col => col.key !== "actions"));
 
   return (
     <div class="w-full">
@@ -277,7 +285,7 @@ function EventsTable() {
         <div class="min-w-105">
           <Table
             data={events.rows()}
-            columns={columns}
+            columns={columns()}
             loading={events.loading()}
             emptyMessage="No events found"
             variant="striped"
@@ -310,6 +318,15 @@ function EventsTable() {
                 class={!isFormValid() ? "border-red-500" : ""}
               />
               {!isFormValid() && <div class="text-sm text-red-500 mt-1">Name is required</div>}
+            </TextField>
+
+            <TextField>
+              <TextFieldLabel>Place</TextFieldLabel>
+              <TextFieldInput
+                value={formData()?.place || ""}
+                type="text"
+                onInput={(e) => setFormData(prev => prev ? { ...prev, place: e.currentTarget.value } : null)}
+              />
             </TextField>
 
             <TextField>

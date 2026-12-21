@@ -1,6 +1,6 @@
 import { Show, createMemo, createSignal } from "solid-js";
 import { useAuth } from "~/context/AuthContext";
-import { eventName, isEventOrganizer } from "~/lib/eventConfig";
+import { eventName, eventPlace, isEventOrganizer } from "~/lib/eventConfig";
 import { createOpenedEvent } from "~/stores/openedEvent";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "~/components/ui/tabs";
 import { StageControl } from "~/components/StageControl";
@@ -29,7 +29,10 @@ const OpenedEvent = (props: EventProps) => {
   return (
     <div class="flex w-full flex-col items-center justify-center p-4">
       <div class="flex flex-row w-full mb-6 justify-between">
-        <p class="text-3xl font-bold">{eventName(eventConfig, eventRecord())}</p>
+        <div class="leading-tight">
+          <p class="text-3xl font-bold">{eventName(eventConfig, eventRecord())}</p>
+          {eventPlace(eventConfig, eventRecord()) && <p class="opacity-60">{eventPlace(eventConfig, eventRecord())}</p>}
+        </div>
         <StageControl currentStage={() => eventConfig.currentStage} />
       </div>
 

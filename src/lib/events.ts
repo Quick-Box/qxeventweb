@@ -12,6 +12,7 @@ export function applyRecChngToEvents(rows: EventTableRecord[], recchng: RecChng)
       const inserted: EventTableRecord = {
         id,
         name: undefined,
+        place: undefined,
         date: undefined,
         time: undefined,
         stage_count: undefined,

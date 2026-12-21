@@ -45,6 +45,11 @@ export function eventName(config: EventConfig, eventRecord: EventRecord | undefi
   return config.name || eventRecord?.name;
 }
 
+/** Event place shown in the UI: the config table's `event.place`, else the qxeventd event record's place. */
+export function eventPlace(config: EventConfig, eventRecord: EventRecord | undefined): string | undefined {
+  return config.place || eventRecord?.place;
+}
+
 /** Event date shown in the UI: the config table's `event.date`, else the qxeventd event record's date. */
 export function eventDate(config: EventConfig, eventRecord: EventRecord | undefined): Date | undefined {
   return config.date ?? parseDate(eventRecord?.date);

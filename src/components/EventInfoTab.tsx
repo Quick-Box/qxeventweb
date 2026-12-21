@@ -1,4 +1,4 @@
-import { EventConfig, eventDate, eventName, eventTime } from "~/lib/eventConfig";
+import { EventConfig, eventDate, eventName, eventPlace, eventTime } from "~/lib/eventConfig";
 import type { EventRecord } from "~/schema/event-record-schema";
 
 interface EventInfoProps {
@@ -19,7 +19,7 @@ const EventInfoTab = ({ eventConfig, eventRecord }: EventInfoProps) => {
 
         <div>
           <label class="block text-sm font-medium text-muted-foreground mb-1">Place</label>
-          <p class="text-lg">{eventConfig.place || 'N/A'}</p>
+          <p class="text-lg">{eventPlace(eventConfig, eventRecord()) || 'N/A'}</p>
         </div>
 
         <div>
