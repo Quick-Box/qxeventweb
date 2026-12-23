@@ -1,5 +1,5 @@
 import type { RpcValue } from "libshv-js";
-import { instance, number, parse, string } from "valibot";
+import { instance, number, parse } from "valibot";
 
 import { useAppConfig } from "~/context/AppConfig";
 import { useWsClient } from "~/context/WsClient";
@@ -60,13 +60,9 @@ export function useQxEventApi() {
       return parse(CreateEventResultSchema, rpcMapToObject(result)).event_id;
     },
 
-    /** Event record, without the API token, see `apiToken`. Changes are signalled by `eventRecordChng`, see `parseEventRecord`. */
+    /** Event record, its `api_token` is set for the owner, the token holder and super users (Service access) only. Changes are signalled by `eventRecordChng`, see `parseEventRecord`. */
     eventRecord: async (eventId: number): Promise<EventRecord> =>
       parseEventRecord(await callEventCtl("eventRecord", eventIdParam(eventId))),
-
-    /** API token of the event, for its owner, the token holder and super users (Service access) only. */
-    apiToken: async (eventId: number): Promise<string> =>
-      parse(string(), await callEventCtl("apiToken", eventIdParam(eventId))),
 
     updateEventRecord: async (eventId: number, change: Record<string, RpcValue>): Promise<void> => {
       const params = parse(UpdateEventRecordParamSchema, { event_id: eventId, change });

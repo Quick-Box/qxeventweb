@@ -22,6 +22,8 @@ export const EventRecordSchema = v.object({
   owner: v.string(),
   db_mode: EventDbModeSchema,
   config: v.optional(EventConfigSchema),
+  /** Only in the `eventRecord` result for the callers allowed to read it, never in the `eventRecordChng` signal */
+  api_token: v.optional(v.string()),
 });
 
 export const EventTableRecordSchema = v.object({

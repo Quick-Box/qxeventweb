@@ -59,8 +59,6 @@ function EventsTable() {
   const [formData, setFormData] = createSignal<EventRecord | null>(null);
   // The record as loaded when the dialog opened, the edits are diffed against it.
   let loadedRecord: EventRecord | null = null;
-  // Not a part of the event record, it is read separately and cannot be changed.
-  const [apiToken, setApiToken] = createSignal("");
   const [isProvisionalEvent, setIsProvisionalEvent] = createSignal(false);
 
   const isFormValid = () => !!(formData()?.name?.trim());
@@ -130,10 +128,9 @@ function EventsTable() {
 
   const openEditRecordDialog = async (id: number, provisional = false) => {
     try {
-      const [record, token] = await Promise.all([api.eventRecord(id), api.apiToken(id)]);
+      const record = await api.eventRecord(id);
       setIsProvisionalEvent(provisional);
       loadedRecord = record;
-      setApiToken(token);
       setFormData(record);
     } catch (error) {
       showToast({ title: "Open event error", description: errorMessage(error), variant: "destructive" });
@@ -143,7 +140,6 @@ function EventsTable() {
   const closeDialog = () => {
     loadedRecord = null;
     setFormData(null);
-    setApiToken("");
     setIsProvisionalEvent(false);
   };
 
@@ -353,7 +349,7 @@ function EventsTable() {
 
             <TextField readOnly>
               <TextFieldLabel>API token</TextFieldLabel>
-              <TextFieldInput value={apiToken()} type="text" readOnly />
+              <TextFieldInput value={formData()?.api_token ?? ""} type="text" readOnly />
             </TextField>
 
             {qrCodeDataURL() && (
