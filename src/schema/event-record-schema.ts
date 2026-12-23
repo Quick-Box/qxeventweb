@@ -44,10 +44,6 @@ export const EventIdParamSchema = v.object({
   event_id: v.number(),
 });
 
-export const ApiTokenParamSchema = v.object({
-  api_token: v.string(),
-});
-
 export const CreateEventParamSchema = v.object({
   owner: v.string(),
 });

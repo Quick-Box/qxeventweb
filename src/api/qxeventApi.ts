@@ -15,7 +15,6 @@ import { inflate, parseSnapshotStat, readChunks } from "~/lib/pullDb";
 import { parseRunRows, parseStageRunRows, sortRuns, type RunRow } from "~/lib/runs";
 import { lateEntryRpcParams, parseRunnerEntryRows, parseRunnerRows, type LateEntry, type RunnerEntryRow } from "~/lib/runnerEntry";
 import {
-  ApiTokenParamSchema,
   CreateEventParamSchema,
   CreateEventResultSchema,
   EventIdParamSchema,
@@ -65,7 +64,7 @@ export function useQxEventApi() {
     eventRecord: async (eventId: number): Promise<EventRecord> =>
       parseEventRecord(await callEventCtl("eventRecord", eventIdParam(eventId))),
 
-    /** API token of the event, for its owner, the token holder and Service users only. */
+    /** API token of the event, for its owner, the token holder and super users (Service access) only. */
     apiToken: async (eventId: number): Promise<string> =>
       parse(string(), await callEventCtl("apiToken", eventIdParam(eventId))),
 
@@ -74,8 +73,8 @@ export function useQxEventApi() {
       await callEventCtl("updateEventRecord", makeMapRecursive({ event_id: params.event_id, change: makeMapRecursive(params.change) }));
     },
 
-    deleteEvent: async (apiToken: string): Promise<void> => {
-      const result = await callEventCtl("deleteEvent", makeMapRecursive(parse(ApiTokenParamSchema, { api_token: apiToken })));
+    deleteEvent: async (eventId: number): Promise<void> => {
+      const result = await callEventCtl("deleteEvent", eventIdParam(eventId));
       if (!result) throw new Error("Failed to delete event");
     },
 

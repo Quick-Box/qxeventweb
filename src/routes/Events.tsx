@@ -156,10 +156,10 @@ function EventsTable() {
   };
 
   const deleteEditedRecord = async () => {
-    const token = apiToken();
-    if (formData() && token) {
+    const eventId = formData()?.id;
+    if (eventId !== undefined) {
       closeDialog();
-      await deleteRecordInDb(token);
+      await deleteRecordInDb(eventId);
     }
   };
 
@@ -177,9 +177,9 @@ function EventsTable() {
     }
   };
 
-  const deleteRecordInDb = async (apiToken: string) => {
+  const deleteRecordInDb = async (eventId: number) => {
     try {
-      await api.deleteEvent(apiToken);
+      await api.deleteEvent(eventId);
       showToast({ title: "Delete event success" });
     } catch (error) {
       console.error("Error deleting event:", error);
