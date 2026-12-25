@@ -277,7 +277,7 @@ function EventsTable() {
       </div>
 
       {/* Mobile-optimized table with compact styling */}
-      <div class="rounded-md border overflow-x-auto min-w-0">
+      <div class="rounded-md border overflow-x-auto min-w-0 pl-2">
         <div class="min-w-105">
           <Table
             data={events.rows()}
