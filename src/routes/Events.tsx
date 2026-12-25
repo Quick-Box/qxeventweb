@@ -20,15 +20,19 @@ import {
 } from "~/components/ui/text-field";
 import { showToast } from "~/components/ui/toast";
 import { DateTimeField } from "~/components/ui/date-time-field";
+import ImportEventDialog from "~/components/ImportEventDialog";
 import { useQxEventApi } from "~/api/qxeventApi";
 import { useAuth } from "~/context/AuthContext";
-import { copyRecordChanges, isRecordEmpty } from "~/lib/utils";
+import { copyRecordChanges, formatLocalDate, isRecordEmpty } from "~/lib/utils";
 import { errorMessage } from "~/lib/reactive";
 import { createEventList } from "~/stores/eventList";
 import type { EventDbMode, EventRecord, EventTableRecord } from "~/schema/event-record-schema";
 
 const MEMBER_ROLES = ["Organizer", "Banned"] as const;
 type MemberRole = typeof MEMBER_ROLES[number];
+
+/** ID of a record not created yet, qxeventd assigns positive ones. */
+const NEW_EVENT_ID = 0;
 
 function normalizeMemberRole(role: string): MemberRole {
   return role === "Banned" ? "Banned" : "Organizer";
@@ -44,22 +48,15 @@ function EventsTable() {
   const { user } = useAuth();
   const events = createEventList();
 
-  const createEvent = async () => {
-    try {
-      const eventId = await api.createEvent(user()?.email || "");
-      showToast({ title: `Create event ${eventId} success` });
-      // The new event's row comes with its recchng.
-      openEditRecordDialog(eventId, true);
-    } catch (error) {
-      showToast({ title: "Create event error", description: errorMessage(error), variant: "destructive" });
-    }
-  };
+  const [importOpen, setImportOpen] = createSignal(false);
 
   // Edit dialog state — single signal holds the record being edited (null = closed)
   const [formData, setFormData] = createSignal<EventRecord | null>(null);
-  // The record as loaded when the dialog opened, the edits are diffed against it.
+  // The record as it was when the dialog opened, the edits are diffed against it.
   let loadedRecord: EventRecord | null = null;
-  const [isProvisionalEvent, setIsProvisionalEvent] = createSignal(false);
+  /** The edited event does not exist in qxeventd yet, it is created on save. */
+  const isNewEvent = () => formData()?.id === NEW_EVENT_ID;
+  const [creating, setCreating] = createSignal(false);
 
   const isFormValid = () => !!(formData()?.name?.trim());
 
@@ -126,10 +123,26 @@ function EventsTable() {
     }).then(setQrCodeDataURL).catch(() => setQrCodeDataURL(""));
   });
 
-  const openEditRecordDialog = async (id: number, provisional = false) => {
+  const openNewEventDialog = () => {
+    // The same defaults as in qxeventd
+    const record: EventRecord = {
+      id: NEW_EVENT_ID,
+      name: "",
+      place: "",
+      date: formatLocalDate(new Date()),
+      time: "00:00:00",
+      stage_count: 1,
+      owner: user()?.email || "",
+      db_mode: "Master",
+      config: { members: {} },
+    };
+    loadedRecord = record;
+    setFormData(record);
+  };
+
+  const openEditRecordDialog = async (id: number) => {
     try {
       const record = await api.eventRecord(id);
-      setIsProvisionalEvent(provisional);
       loadedRecord = record;
       setFormData(record);
     } catch (error) {
@@ -140,15 +153,43 @@ function EventsTable() {
   const closeDialog = () => {
     loadedRecord = null;
     setFormData(null);
-    setIsProvisionalEvent(false);
   };
 
   const acceptEditRecordDialog = () => {
     const record = formData();
     const original = loadedRecord;
     if (!record || !original || !isFormValid()) return;
+    if (isNewEvent()) {
+      void createEvent(original, record);
+      return;
+    }
     closeDialog();
     updateRecordInDb(original, record);
+  };
+
+  /** Creates the event filled in by the form. The dialog stays open on failure, so the form can be saved again. */
+  const createEvent = async (defaults: EventRecord, record: EventRecord) => {
+    if (creating()) return;
+    setCreating(true);
+    try {
+      // The new event's row comes with its recchng.
+      const eventId = await api.createEvent(user()?.email || "");
+      try {
+        // The date is always sent, qxeventd can have another default in its time zone.
+        await api.updateEventRecord(eventId, copyRecordChanges({ ...defaults, date: undefined }, record));
+      } catch (error) {
+        // Do not leave a blank event behind.
+        await api.deleteEvent(eventId).catch(e => console.error(`Error deleting incomplete event ${eventId}:`, e));
+        throw error;
+      }
+      showToast({ title: `Create event ${eventId} success` });
+      // The dialog could have been closed and opened for another event meanwhile.
+      if (isNewEvent()) closeDialog();
+    } catch (error) {
+      showToast({ title: "Create event error", description: errorMessage(error), variant: "destructive" });
+    } finally {
+      setCreating(false);
+    }
   };
 
   const deleteEditedRecord = async () => {
@@ -269,7 +310,8 @@ function EventsTable() {
       <div class="mb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <h2 class="text-xl sm:text-2xl font-bold">Events</h2>
         <div class="flex gap-2 flex-wrap">
-          <Button onClick={createEvent} size="sm" class="text-xs" disabled={!user()?.email}>Create event</Button>
+          <Button onClick={openNewEventDialog} size="sm" class="text-xs" disabled={!user()?.email || creating()}>Create event</Button>
+          <Button onClick={() => setImportOpen(true)} size="sm" class="text-xs" disabled={!user()?.email}>Import event</Button>
           <Button variant="outline" onClick={events.reload} disabled={events.loading()} size="sm" class="text-xs">
             {events.loading() ? "Loading..." : "Refresh"}
           </Button>
@@ -293,17 +335,21 @@ function EventsTable() {
         </div>
       </div>
 
+      <ImportEventDialog open={importOpen()} onClose={() => setImportOpen(false)} />
+
       <Dialog open={!!formData()} onOpenChange={(open) => { if (!open) closeDialog(); }}>
         <DialogContent class="max-w-md md:max-w-3xl">
           <DialogHeader>
-            <DialogTitle>Edit Event</DialogTitle>
+            <DialogTitle>{isNewEvent() ? "Create Event" : "Edit Event"}</DialogTitle>
           </DialogHeader>
 
           <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
-            <TextField readOnly>
-              <TextFieldLabel>ID</TextFieldLabel>
-              <TextFieldInput value={formData()?.id.toString() ?? ""} type="text" readOnly />
-            </TextField>
+            {!isNewEvent() && (
+              <TextField readOnly>
+                <TextFieldLabel>ID</TextFieldLabel>
+                <TextFieldInput value={formData()?.id.toString() ?? ""} type="text" readOnly />
+              </TextField>
+            )}
 
             <TextField>
               <TextFieldLabel>Name *</TextFieldLabel>
@@ -347,10 +393,12 @@ function EventsTable() {
               onTimeChange={(time) => setFormData(prev => prev ? { ...prev, time } : null)}
             />
 
-            <TextField readOnly>
-              <TextFieldLabel>API token</TextFieldLabel>
-              <TextFieldInput value={formData()?.api_token ?? ""} type="text" readOnly />
-            </TextField>
+            {!isNewEvent() && (
+              <TextField readOnly>
+                <TextFieldLabel>API token</TextFieldLabel>
+                <TextFieldInput value={formData()?.api_token ?? ""} type="text" readOnly />
+              </TextField>
+            )}
 
             {qrCodeDataURL() && (
               <div class="flex flex-col items-center space-y-2">
@@ -427,14 +475,14 @@ function EventsTable() {
           </div>
 
           <DialogFooter>
-            {!isProvisionalEvent() && <Button variant="outline" onClick={closeDialog}>Cancel</Button>}
-            <Button variant="destructive" onClick={() => {
+            <Button variant="outline" onClick={closeDialog}>Cancel</Button>
+            {!isNewEvent() && <Button variant="destructive" onClick={() => {
               const name = formData()?.name;
               if (confirm(`Are you sure you want to delete the event "${name || 'this event'}"?\n\nThis action cannot be undone.`))
                 deleteEditedRecord();
-            }}>Delete</Button>
-            <Button onClick={acceptEditRecordDialog} disabled={!isFormValid()}>
-              Save Changes
+            }}>Delete</Button>}
+            <Button onClick={acceptEditRecordDialog} disabled={!isFormValid() || (isNewEvent() && creating())}>
+              {!isNewEvent() ? "Save Changes" : creating() ? "Creating..." : "Create"}
             </Button>
           </DialogFooter>
         </DialogContent>

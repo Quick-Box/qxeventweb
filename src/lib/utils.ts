@@ -95,3 +95,9 @@ export function copyRecordChanges(origValue: Record<string, any>, newValue: Reco
 export function isRecordEmpty(val: Record<string, RpcValue>): val is Record<string, RpcValue> {
   return Object.keys(val).length === 0;
 }
+
+/** Local date `YYYY-MM-DD` */
+export function formatLocalDate(date: Date): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}

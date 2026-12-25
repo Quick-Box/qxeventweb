@@ -20,6 +20,7 @@ import {
   EventIdParamSchema,
   EventRecordSchema,
   EventRecordTableSchema,
+  ImportOrisEventParamSchema,
   OpenEventResultSchema,
   UpdateEventRecordParamSchema,
   type EventRecord,
@@ -58,6 +59,13 @@ export function useQxEventApi() {
     createEvent: async (owner: string): Promise<number> => {
       const result = await callEventCtl("createEvent", makeMapRecursive(parse(CreateEventParamSchema, { owner })));
       return parse(CreateEventResultSchema, rpcMapToObject(result)).event_id;
+    },
+
+    /** Creates an event with the data of the ORIS event, it can take tens of seconds.
+     * qxeventd sends delay responses meanwhile, so the call does not time out. @returns the new event's id */
+    importOrisEvent: async (orisId: number, owner: string): Promise<number> => {
+      const params = parse(ImportOrisEventParamSchema, { oris_id: orisId, owner });
+      return parse(CreateEventResultSchema, rpcMapToObject(await callEventCtl("importOrisEvent", makeMapRecursive(params)))).event_id;
     },
 
     /** Event record, its `api_token` is set for the owner, the token holder and super users (Service access) only. Changes are signalled by `eventRecordChng`, see `parseEventRecord`. */
