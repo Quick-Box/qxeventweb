@@ -1,6 +1,7 @@
 import { createSignal, Show } from "solid-js";
 import { useQxEventApi } from "~/api/qxeventApi";
 import { HamburgerMenu } from "~/components/ui/hamburger-menu";
+import { ProgressBar } from "~/components/ui/progress-bar";
 import { showToast } from "~/components/ui/toast";
 import { useAuth } from "~/context/AuthContext";
 import { useWsClient } from "~/context/WsClient";
@@ -56,22 +57,12 @@ const EventInfoTab = ({ eventId, eventConfig, eventRecord }: EventInfoProps) => 
       </div>
 
       <Show when={downloading()}>
-        <div class="mb-4">
-          <div class="mb-1 flex justify-between text-sm">
-            <span>{percent() === 0 ? "Preparing QBE..." : "Downloading QBE..."}</span>
-            <span>{percent()} %</span>
-          </div>
-          <div
-            class="h-2 w-full overflow-hidden rounded-full bg-muted"
-            role="progressbar"
-            aria-label="Download QBE"
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={percent()}
-          >
-            <div class="h-full bg-primary" style={{ width: `${percent()}%` }} />
-          </div>
-        </div>
+        <ProgressBar
+          class="mb-4"
+          text={percent() === 0 ? "Preparing QBE..." : "Downloading QBE..."}
+          label="Download QBE"
+          percent={percent()}
+        />
       </Show>
 
       <div class="grid grid-cols-1 md:grid-cols-2 gap-4">

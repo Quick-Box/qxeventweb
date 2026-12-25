@@ -8,6 +8,35 @@ export interface HamburgerMenuItem {
   disabled?: boolean;
 }
 
+/** List of actions below the menu button, its parent has to be positioned. */
+export function MenuPopup(props: { items: HamburgerMenuItem[]; open: boolean; onClose: () => void; class?: string }) {
+  return (
+    <Show when={props.open}>
+      {/* Click outside to close the menu */}
+      <div class="fixed inset-0 z-40" onClick={() => props.onClose()} />
+      <ul class={`absolute top-full z-50 mt-1 min-w-40 rounded-md border bg-background p-1 shadow-lg ${props.class ?? ""}`}>
+        <For each={props.items}>
+          {(item) => (
+            <li>
+              <button
+                type="button"
+                class="w-full rounded-sm px-3 py-2 text-left whitespace-nowrap hover:bg-accent disabled:pointer-events-none disabled:opacity-50"
+                disabled={item.disabled}
+                onClick={() => {
+                  props.onClose();
+                  item.onClick();
+                }}
+              >
+                {item.label}
+              </button>
+            </li>
+          )}
+        </For>
+      </ul>
+    </Show>
+  );
+}
+
 /** Button with a hamburger icon opening a dropdown list of actions, aligned to the right. */
 export function HamburgerMenu(props: { items: HamburgerMenuItem[]; class?: string }) {
   const [isOpen, setIsOpen] = createSignal(false);
@@ -30,29 +59,7 @@ export function HamburgerMenu(props: { items: HamburgerMenuItem[]; class?: strin
         />
       </button>
 
-      <Show when={isOpen()}>
-        {/* Click outside to close the menu */}
-        <div class="fixed inset-0 z-40" onClick={() => setIsOpen(false)} />
-        <ul class="absolute top-full right-0 z-50 mt-1 min-w-40 rounded-md border bg-background p-1 shadow-lg">
-          <For each={props.items}>
-            {(item) => (
-              <li>
-                <button
-                  type="button"
-                  class="w-full rounded-sm px-3 py-2 text-left whitespace-nowrap hover:bg-accent disabled:pointer-events-none disabled:opacity-50"
-                  disabled={item.disabled}
-                  onClick={() => {
-                    setIsOpen(false);
-                    item.onClick();
-                  }}
-                >
-                  {item.label}
-                </button>
-              </li>
-            )}
-          </For>
-        </ul>
-      </Show>
+      <MenuPopup items={props.items} open={isOpen()} onClose={() => setIsOpen(false)} class="right-0" />
     </div>
   );
 }

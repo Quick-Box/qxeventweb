@@ -12,6 +12,7 @@ import { optionalNumber, parseClassResultRows, parseResultRows, rankResults, typ
 import { deleteCompetitorRpcParams, insertCompetitorRpcParams, insertCompetitorRunsRpcParams, saveCompetitorRunsRpcParams, swapStartsRpcParams, updateRunRpcParams, type RunChange } from "~/lib/runEdit";
 import { parseReadCard, type ReadCard } from "~/lib/card";
 import { inflate, parseSnapshotStat, readChunks } from "~/lib/pullDb";
+import { checkQbeData, deflate, parseMaxWrite, sha1, writeChunks } from "~/lib/pushDb";
 import { parseRunRows, parseStageRunRows, sortRuns, type RunRow } from "~/lib/runs";
 import { lateEntryRpcParams, parseRunnerEntryRows, parseRunnerRows, type LateEntry, type RunnerEntryRow } from "~/lib/runnerEntry";
 import {
@@ -49,6 +50,15 @@ export function useQxEventApi() {
   const query = (eventId: number, sql: string) => call(config.eventSqlApiPath(eventId), "query", [sql]);
   const eventIdParam = (eventId: number) => makeMapRecursive(parse(EventIdParamSchema, { event_id: eventId }));
 
+  const createEvent = async (owner: string): Promise<number> => {
+    const result = await callEventCtl("createEvent", makeMapRecursive(parse(CreateEventParamSchema, { owner })));
+    return parse(CreateEventResultSchema, rpcMapToObject(result)).event_id;
+  };
+  const deleteEvent = async (eventId: number): Promise<void> => {
+    const result = await callEventCtl("deleteEvent", eventIdParam(eventId));
+    if (!result) throw new Error("Failed to delete event");
+  };
+
   return {
     // qxeventd event registry
 
@@ -56,16 +66,35 @@ export function useQxEventApi() {
       parse(EventRecordTableSchema, await callEventCtl("listEvents")),
 
     /** @returns the new event's id */
-    createEvent: async (owner: string): Promise<number> => {
-      const result = await callEventCtl("createEvent", makeMapRecursive(parse(CreateEventParamSchema, { owner })));
-      return parse(CreateEventResultSchema, rpcMapToObject(result)).event_id;
-    },
+    createEvent,
 
     /** Creates an event with the data of the ORIS event, it can take tens of seconds.
      * qxeventd sends delay responses meanwhile, so the call does not time out. @returns the new event's id */
     createEventOrisImport: async (orisId: number, owner: string): Promise<number> => {
       const params = parse(CreateEventOrisImportParamSchema, { oris_id: orisId, owner });
       return parse(CreateEventResultSchema, rpcMapToObject(await callEventCtl("createEventOrisImport", makeMapRecursive(params)))).event_id;
+    },
+
+    /** Creates an event with the DB of a QuickEvent *.qbe file, qxeventd sets the event record by the DB config.
+     * The event is deleted when the import fails.
+     * @param onProgress see `writeChunks`
+     * @returns the new event's id */
+    createEventQbeImport: async (qbe: ArrayBuffer, owner: string, onProgress?: (done: number) => void): Promise<number> => {
+      checkQbeData(qbe);
+      const [compressed, checksum] = await Promise.all([deflate(qbe), sha1(qbe)]);
+      const eventId = await createEvent(owner);
+      try {
+        const path = `${config.eventApiPath(eventId)}/pushDb`;
+        const maxWrite = parseMaxWrite(await call(path, "stat"));
+        await writeChunks(compressed, maxWrite, (offset, chunk) => call(path, "write", [offset, chunk]), onProgress);
+        // Checks, migrates and installs the DB
+        await call(path, "commit", checksum);
+      } catch (error) {
+        // Do not leave a blank event behind.
+        await deleteEvent(eventId).catch(e => console.error(`Error deleting incomplete event ${eventId}:`, e));
+        throw error;
+      }
+      return eventId;
     },
 
     /** Event record, its `api_token` is set for the owner, the token holder and super users (Service access) only. Changes are signalled by `eventRecordChng`, see `parseEventRecord`. */
@@ -77,10 +106,7 @@ export function useQxEventApi() {
       await callEventCtl("updateEventRecord", makeMapRecursive({ event_id: params.event_id, change: makeMapRecursive(params.change) }));
     },
 
-    deleteEvent: async (eventId: number): Promise<void> => {
-      const result = await callEventCtl("deleteEvent", eventIdParam(eventId));
-      if (!result) throw new Error("Failed to delete event");
-    },
+    deleteEvent,
 
     /** Opens the event DB in qxeventd, @returns its mount point */
     openEvent: async (eventId: number): Promise<string> =>

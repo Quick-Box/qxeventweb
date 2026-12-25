@@ -20,7 +20,9 @@ import {
 } from "~/components/ui/text-field";
 import { showToast } from "~/components/ui/toast";
 import { DateTimeField } from "~/components/ui/date-time-field";
+import { MenuButton } from "~/components/ui/menu-button";
 import ImportEventDialog from "~/components/ImportEventDialog";
+import ImportQbeDialog from "~/components/ImportQbeDialog";
 import { useQxEventApi } from "~/api/qxeventApi";
 import { useAuth } from "~/context/AuthContext";
 import { copyRecordChanges, formatLocalDate, isRecordEmpty } from "~/lib/utils";
@@ -49,6 +51,7 @@ function EventsTable() {
   const events = createEventList();
 
   const [importOpen, setImportOpen] = createSignal(false);
+  const [importQbeOpen, setImportQbeOpen] = createSignal(false);
 
   // Edit dialog state — single signal holds the record being edited (null = closed)
   const [formData, setFormData] = createSignal<EventRecord | null>(null);
@@ -311,7 +314,16 @@ function EventsTable() {
         <h2 class="text-xl sm:text-2xl font-bold">Events</h2>
         <div class="flex gap-2 flex-wrap">
           <Button onClick={openNewEventDialog} size="sm" class="text-xs" disabled={!user()?.email || creating()}>Create event</Button>
-          <Button onClick={() => setImportOpen(true)} size="sm" class="text-xs" disabled={!user()?.email}>Import event</Button>
+          <MenuButton
+            label="Import event"
+            size="sm"
+            class="text-xs"
+            disabled={!user()?.email}
+            items={[
+              { label: "From ORIS", onClick: () => setImportOpen(true) },
+              { label: "From QBE file", onClick: () => setImportQbeOpen(true) },
+            ]}
+          />
           <Button variant="outline" onClick={events.reload} disabled={events.loading()} size="sm" class="text-xs">
             {events.loading() ? "Loading..." : "Refresh"}
           </Button>
@@ -336,6 +348,7 @@ function EventsTable() {
       </div>
 
       <ImportEventDialog open={importOpen()} onClose={() => setImportOpen(false)} />
+      <ImportQbeDialog open={importQbeOpen()} onClose={() => setImportQbeOpen(false)} />
 
       <Dialog open={!!formData()} onOpenChange={(open) => { if (!open) closeDialog(); }}>
         <DialogContent class="max-w-md md:max-w-3xl">
