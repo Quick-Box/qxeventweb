@@ -5,7 +5,7 @@ import { useWsClient } from "~/context/WsClient";
 import type { ClassDef } from "~/lib/classDef";
 import { createLiveRows, errorMessage } from "~/lib/reactive";
 
-/** Classes of the stage, the first one is selected whenever they are loaded. */
+/** Classes of the stage, the selected one is kept when they are loaded again, the first one is selected when it is not among them. */
 export function ClassSelector(props: {
   classDef: () => ClassDef | undefined;
   setClassDef: (cd: ClassDef) => void;
@@ -24,7 +24,9 @@ export function ClassSelector(props: {
     load: ({ eventId, stage }) => api.listClasses(eventId, stage),
     onLoaded: classlist => {
       if (classlist.length === 0) return;
-      props.setClassDef(classlist[0]);
+      // The start definition differs between stages, so the kept class is replaced by its loaded row.
+      const selectedId = props.classDef()?.id;
+      props.setClassDef(classlist.find(c => c.id === selectedId) ?? classlist[0]);
     },
     onError: error => showToast({ title: "Load classes error", description: errorMessage(error), variant: "destructive" }),
   });
