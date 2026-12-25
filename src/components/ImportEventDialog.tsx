@@ -50,7 +50,7 @@ export default function ImportEventDialog(props: { open: boolean; onClose: () =>
     setImporting(true);
     try {
       // The new event's row comes to the events table with its recchng.
-      const eventId = await api.importOrisEvent(event.id, user()?.email || "");
+      const eventId = await api.createEventOrisImport(event.id, user()?.email || "");
       showToast({ title: `Import event ${eventId} success`, description: event.name });
       props.onClose();
     } catch (error) {

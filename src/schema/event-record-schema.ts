@@ -50,7 +50,7 @@ export const CreateEventParamSchema = v.object({
   owner: v.string(),
 });
 
-export const ImportOrisEventParamSchema = v.object({
+export const CreateEventOrisImportParamSchema = v.object({
   oris_id: v.number(),
   owner: v.string(),
 });
