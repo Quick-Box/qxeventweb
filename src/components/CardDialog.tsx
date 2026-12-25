@@ -2,8 +2,11 @@ import { createEffect, createSignal, For, on, Show } from "solid-js";
 import { Button } from "~/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "~/components/ui/dialog";
 import { useQxEventApi } from "~/api/qxeventApi";
+import { showToast } from "~/components/ui/toast";
 import { ResultStatusBadge } from "~/components/ResultStatusBadge";
 import { cardReadout, type ReadCard } from "~/lib/card";
+import { cardPrintHtml } from "~/lib/cardPrint";
+import { printHtml } from "~/lib/printHtml";
 import { errorMessage } from "~/lib/reactive";
 import { fullName } from "~/lib/runnerEntry";
 
@@ -68,11 +71,28 @@ export default function CardDialog(props: { eventId: number; target: CardTarget 
       .finally(() => { if (req === request) setLoading(false); });
   }));
 
+  const title = () => `Card${shown()?.title ? ` – ${shown()?.title}` : ""}`;
+
+  const print = async (card: ReadCard) => {
+    try {
+      const html = cardPrintHtml({
+        title: title(),
+        className: shown()?.className,
+        siid: card.siid,
+        readout: cardReadout(card, shown()?.runStart, courseCodes()),
+        footer: `Printed ${new Date().toLocaleString()}`,
+      });
+      await printHtml(html, title());
+    } catch (error) {
+      showToast({ title: "Print card error", description: errorMessage(error), variant: "destructive" });
+    }
+  };
+
   return (
     <Dialog open={props.target !== undefined} onOpenChange={(open) => { if (!open) props.onClose(); }}>
       <DialogContent class="max-w-md">
         <DialogHeader>
-          <DialogTitle>Card{shown()?.title ? ` – ${shown()?.title}` : ""}</DialogTitle>
+          <DialogTitle>{title()}</DialogTitle>
         </DialogHeader>
         <Show
           when={card()}
@@ -137,6 +157,9 @@ export default function CardDialog(props: { eventId: number; target: CardTarget 
         </Show>
         <DialogFooter>
           <Button type="button" variant="outline" onClick={props.onClose}>Close</Button>
+          <Show when={card()}>
+            {(card) => <Button type="button" onClick={() => print(card())}>Print</Button>}
+          </Show>
         </DialogFooter>
       </DialogContent>
     </Dialog>
