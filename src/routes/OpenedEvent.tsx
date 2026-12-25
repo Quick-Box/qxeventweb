@@ -53,7 +53,7 @@ const OpenedEvent = (props: EventProps) => {
             <TabsList class="flex w-full flex-row">
               <TabsTrigger value="start">Start</TabsTrigger>
               <TabsTrigger value="results">Results</TabsTrigger>
-              <TabsTrigger value="event-info">Event info</TabsTrigger>
+              <TabsTrigger value="event-info">Event</TabsTrigger>
               <TabsTrigger value="late_entries" disabled={!user()}>Late entries</TabsTrigger>
               <Show when={isOrganizer()}>
                 <TabsTrigger value="runs">Runs</TabsTrigger>
