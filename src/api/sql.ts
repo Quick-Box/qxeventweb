@@ -2,6 +2,7 @@
  * SQL queries of the event DB (QuickEvent's schema), the only place the web client
  * depends on its table and column names.
  */
+import { FINISH_PUNCH_CODE, isFinishCode } from "~/lib/classDef";
 import { RUN_FLAGS } from "~/lib/results";
 import { CARD_FLAGS } from "~/lib/runs";
 
@@ -69,6 +70,65 @@ export function runCourseCodesQuery(runId: number): string {
     INNER JOIN codes ON codes.id = coursecodes.codeId
     WHERE runs.id = ${sqlInt(runId)}
     ORDER BY coursecodes.position`;
+}
+
+/** Codes of the radio stations without the finish ones, see `parseCourseCodes`. */
+export const RADIO_CODES_QUERY = `SELECT DISTINCT code FROM codes WHERE radio AND code < ${FINISH_PUNCH_CODE} ORDER BY code`;
+
+const RECENT_PUNCHES_LIMIT = 100;
+
+/**
+ * Last received punches of the stage, newest first, with the runner and class if any; see `parsePunchRows`.
+ * A punch of an unknown SI card has no run.
+ * The position is the current rank by the run time among all the runners of the class at the station (all the finish ones
+ * taken as one), the same times share it. Only the runner's first punch there counts; runners with a result flag
+ * (DIS, MP, NC, ...) are not ranked.
+ * @param filter `code`: only punches of this station, a finish code selects the punches of all the finish ones;
+ *   `classId`: only punches of the runners of this class.
+ */
+export function recentPunchesQuery(stage: number, { code, classId }: { code?: number; classId?: number } = {}): string {
+  const codeFilter = code === undefined ? ""
+    : isFinishCode(code) ? `AND punches.code >= ${FINISH_PUNCH_CODE}`
+    : `AND punches.code = ${sqlInt(code)}`;
+  const classFilter = classId === undefined ? ""
+    : `AND punches.runId IN (
+        SELECT runs.id FROM runs INNER JOIN competitors ON competitors.id = runs.competitorId
+          WHERE runs.stageId = ${sqlInt(stage)} AND competitors.classId = ${sqlInt(classId)})`;
+  const station = `CASE WHEN punches.code >= ${FINISH_PUNCH_CODE} THEN ${FINISH_PUNCH_CODE} ELSE punches.code END`;
+  // The punches are limited before the ranking is joined, joining it to all the punches of the stage is slow.
+  return `SELECT punches.id, punches.code, punches.siId, punches.timeMs, punches.runTimeMs, ranked.position,
+      competitors.firstname, competitors.lastname, competitors.registration,
+      classes.name AS class_name
+    FROM (
+      SELECT * FROM punches
+        WHERE punches.stageId = ${sqlInt(stage)}
+          ${codeFilter}
+          ${classFilter}
+        ORDER BY punches.id DESC
+        LIMIT ${RECENT_PUNCHES_LIMIT}
+    ) AS punches
+    LEFT JOIN runs ON runs.id = punches.runId
+    LEFT JOIN competitors ON competitors.id = runs.competitorId
+    LEFT JOIN classes ON classes.id = competitors.classId
+    LEFT JOIN (
+      SELECT id, RANK() OVER (PARTITION BY classId, station ORDER BY runTimeMs) AS position
+        FROM (
+          SELECT punches.id, punches.runTimeMs, competitors.classId, ${station} AS station,
+              ROW_NUMBER() OVER (PARTITION BY punches.runId, ${station} ORDER BY punches.runTimeMs, punches.id) AS nth
+            FROM punches
+            INNER JOIN runs ON runs.id = punches.runId
+            INNER JOIN competitors ON competitors.id = runs.competitorId
+            WHERE punches.stageId = ${sqlInt(stage)}
+              ${codeFilter}
+              ${classFilter}
+              AND punches.runTimeMs > 0
+              AND competitors.classId IS NOT NULL
+              AND runs.isRunning = true
+              AND NOT (${RUN_FLAGS.map(flag => `runs.${flag}`).join(" OR ")})
+        ) AS firsts
+        WHERE nth = 1
+    ) AS ranked ON ranked.id = punches.id
+    ORDER BY punches.id DESC`;
 }
 
 /** SELECT list of the runs / late entries queries, it has to match `SqlRunnerRowSchema`. */

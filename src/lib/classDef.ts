@@ -74,8 +74,13 @@ function optionalId(value: unknown): number | undefined {
 
 /** QuickEvent's start (S1 = 11) and finish (F1 = 901) punch codes, see its `CodeDef`. */
 const START_PUNCH_CODE = 10;
-const FINISH_PUNCH_CODE = 900;
+export const FINISH_PUNCH_CODE = 900;
 const PUNCH_CODE_MIN = 30;
+
+/** Whether the code is a finish one; QuickEvent stores the finish punches as 900, while the courses have F1 = 901. */
+export function isFinishCode(code: number): boolean {
+  return code >= FINISH_PUNCH_CODE;
+}
 
 /** Whether the code is a control one, not a start or finish one. */
 export function isControlCode(code: number): boolean {
@@ -107,7 +112,7 @@ export function parseCourseControls(result: RpcValue): CourseControl[] {
   }));
 }
 
-/** Parses the result of `runCourseCodesQuery`. */
+/** Parses the result of `runCourseCodesQuery` and `RADIO_CODES_QUERY`. */
 export function parseCourseCodes(result: RpcValue): number[] {
   const table = createSqlTable(result);
   return Array.from({ length: table.rowCount() }, (_, i) => Number(table.get(i, "code")));

@@ -5,10 +5,17 @@ import { useWsClient } from "~/context/WsClient";
 import type { ClassDef } from "~/lib/classDef";
 import { createLiveRows, errorMessage } from "~/lib/reactive";
 
-/** Classes of the stage, the selected one is kept when they are loaded again, the first one is selected when it is not among them. */
+const ALL_CLASSES = "All classes";
+
+/**
+ * Classes of the stage, the selected one is kept when they are loaded again. When it is not among them, the first one is selected,
+ * or all the classes when `onSelectAll` is set.
+ */
 export function ClassSelector(props: {
   classDef: () => ClassDef | undefined;
   setClassDef: (cd: ClassDef) => void;
+  /** Offers all the classes too, `classDef` is undefined for them. */
+  onSelectAll?: () => void;
   eventId: () => number;
   stage: () => number | undefined;
 }) {
@@ -23,25 +30,31 @@ export function ClassSelector(props: {
     },
     load: ({ eventId, stage }) => api.listClasses(eventId, stage),
     onLoaded: classlist => {
-      if (classlist.length === 0) return;
       // The start definition differs between stages, so the kept class is replaced by its loaded row.
       const selectedId = props.classDef()?.id;
-      props.setClassDef(classlist.find(c => c.id === selectedId) ?? classlist[0]);
+      const selected = classlist.find(c => c.id === selectedId);
+      if (selected) props.setClassDef(selected);
+      else if (props.onSelectAll) props.onSelectAll();
+      else if (classlist.length > 0) props.setClassDef(classlist[0]);
     },
     onError: error => showToast({ title: "Load classes error", description: errorMessage(error), variant: "destructive" }),
   });
 
   const selectClass = (name: string) => {
+    if (props.onSelectAll && name === ALL_CLASSES) {
+      props.onSelectAll();
+      return;
+    }
     const selectedClass = classes.rows().find(c => c.name === name);
     if (selectedClass) props.setClassDef(selectedClass);
   };
 
   return (
     <div class="w-full">
-      {props.classDef() && (
+      {(props.classDef() || props.onSelectAll) && (
         <FlexDropdown
-          value={props.classDef()?.name ?? ""}
-          options={classes.rows().map(c => c.name)}
+          value={props.classDef()?.name ?? (props.onSelectAll ? ALL_CLASSES : "")}
+          options={[...(props.onSelectAll ? [ALL_CLASSES] : []), ...classes.rows().map(c => c.name)]}
           onSelect={selectClass}
           variant="default"
           fullWidth={true}

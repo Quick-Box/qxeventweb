@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createRoot, createSignal } from "solid-js";
-import { createLiveRows } from "./reactive";
+import { createLiveRows, createThrottled } from "./reactive";
 
 const deferred = <T,>() => {
   let resolve!: (value: T) => void;
@@ -8,6 +8,38 @@ const deferred = <T,>() => {
   return { promise, resolve };
 };
 const flush = () => new Promise(r => setTimeout(r));
+
+describe("createThrottled", () => {
+  beforeEach(() => { vi.useFakeTimers(); });
+  afterEach(() => { vi.useRealTimers(); });
+
+  it("calls right away, then once per interval during a stream of calls", () => {
+    const fn = vi.fn();
+    const throttled = createRoot(() => createThrottled(fn, 1000));
+    throttled();
+    expect(fn).toHaveBeenCalledTimes(1);
+    for (let i = 0; i < 25; i++) {
+      vi.advanceTimersByTime(100);
+      throttled();
+    }
+    expect(fn).toHaveBeenCalledTimes(3);
+    // The last call is not lost, and nothing is called without a further one.
+    vi.advanceTimersByTime(10000);
+    expect(fn).toHaveBeenCalledTimes(4);
+  });
+
+  it("drops the pending call when disposed", () => {
+    const fn = vi.fn();
+    createRoot(dispose => {
+      const throttled = createThrottled(fn, 1000);
+      throttled();
+      throttled();
+      dispose();
+    });
+    vi.advanceTimersByTime(5000);
+    expect(fn).toHaveBeenCalledTimes(1);
+  });
+});
 
 describe("createLiveRows", () => {
   it("loads when args are set and keeps only the latest load's rows", async () => {

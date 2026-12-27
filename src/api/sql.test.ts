@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { classOverviewsQuery, classRunsQuery, classesQuery, competitorRunIdsQuery, competitorRunsQuery, lateEntriesQuery, registrationQuery, resultsQuery, runCardQuery, runCourseCodesQuery, runsQuery, globPattern, searchRegistrationsQuery, sqlQuotedString, stageResultsQuery } from "./sql";
+import { classOverviewsQuery, classRunsQuery, classesQuery, competitorRunIdsQuery, competitorRunsQuery, lateEntriesQuery, recentPunchesQuery, registrationQuery, resultsQuery, runCardQuery, runCourseCodesQuery, runsQuery, globPattern, searchRegistrationsQuery, sqlQuotedString, stageResultsQuery } from "./sql";
 
 describe("sqlQuotedString", () => {
   it("doubles single quotes", () => {
@@ -23,6 +23,19 @@ describe("queries", () => {
       expect(query(7, 1)).toContain("competitors.classid = 7");
       expect(() => query(NaN, 1)).toThrow();
     }
+  });
+
+  it("select the recent punches of the stage", () => {
+    expect(recentPunchesQuery(2)).toContain("punches.stageId = 2");
+    expect(recentPunchesQuery(2)).toContain("ORDER BY punches.id DESC");
+    expect(recentPunchesQuery(2)).not.toContain("punches.code =");
+    expect(recentPunchesQuery(2, { code: 101 })).toContain("AND punches.code = 101");
+    expect(recentPunchesQuery(2, { code: 900 })).toContain("AND punches.code >= 900");
+    expect(() => recentPunchesQuery(NaN)).toThrow();
+    expect(() => recentPunchesQuery(2, { code: NaN })).toThrow();
+    expect(recentPunchesQuery(2)).not.toContain("competitors.classId =");
+    expect(recentPunchesQuery(2, { classId: 7 })).toContain("competitors.classId = 7");
+    expect(() => recentPunchesQuery(2, { classId: NaN })).toThrow();
   });
 
   it("select the last card of the run", () => {

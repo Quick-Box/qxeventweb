@@ -10,6 +10,7 @@ import { parseEventConfig, type EventConfig } from "~/lib/eventConfig";
 import { parseClassDefs, parseClassOverviews, parseCourseCodes, parseCourseControls, type ClassDef, type ClassOverview, type CourseControl } from "~/lib/classDef";
 import { optionalNumber, parseClassResultRows, parseResultRows, rankResults, type ResultRow } from "~/lib/results";
 import { deleteCompetitorRpcParams, insertCompetitorRpcParams, insertCompetitorRunsRpcParams, saveCompetitorRunsRpcParams, swapStartsRpcParams, updateRunRpcParams, type RunChange } from "~/lib/runEdit";
+import { parsePunchRows, type PunchRow } from "~/lib/punch";
 import { parseReadCard, type ReadCard } from "~/lib/card";
 import { inflate, parseSnapshotStat, readChunks } from "~/lib/pullDb";
 import { checkQbeData, deflate, parseMaxWrite, sha1, writeChunks } from "~/lib/pushDb";
@@ -27,7 +28,7 @@ import {
   type EventRecord,
   type EventTableRecord,
 } from "~/schema/event-record-schema";
-import { CONFIG_QUERY, RENTED_CARDS_QUERY, classOverviewsQuery, classRunsQuery, courseCodesQuery, classesQuery, competitorRunIdsQuery, competitorRunsQuery, lateEntriesQuery, registrationQuery, resultsQuery, runCardQuery, runCourseCodesQuery, runsQuery, searchRegistrationsQuery, stageResultsQuery } from "./sql";
+import { CONFIG_QUERY, RADIO_CODES_QUERY, RENTED_CARDS_QUERY, classOverviewsQuery, classRunsQuery, courseCodesQuery, classesQuery, competitorRunIdsQuery, competitorRunsQuery, lateEntriesQuery, recentPunchesQuery, registrationQuery, resultsQuery, runCardQuery, runCourseCodesQuery, runsQuery, searchRegistrationsQuery, stageResultsQuery } from "./sql";
 
 /** Parses the `eventRecord` result or the `eventRecordChng` signal param. */
 export function parseEventRecord(value: unknown): EventRecord {
@@ -144,6 +145,14 @@ export function useQxEventApi() {
     /** Course codes with their radio flags in their order, see `courseCodesQuery`. */
     listCourseCodes: async (eventId: number, courseId: number): Promise<CourseControl[]> =>
       parseCourseControls(await query(eventId, courseCodesQuery(courseId))),
+
+    /** Codes marked as radio without the finish ones, in ascending order. */
+    listRadioCodes: async (eventId: number): Promise<number[]> =>
+      parseCourseCodes(await query(eventId, RADIO_CODES_QUERY)),
+
+    /** Last received punches of the stage, newest first; only those of the station and class when set, see `recentPunchesQuery`. */
+    listRecentPunches: async (eventId: number, stage: number, filter: { code?: number; classId?: number } = {}): Promise<PunchRow[]> =>
+      parsePunchRows(await query(eventId, recentPunchesQuery(stage, filter))),
 
     listRuns: async (eventId: number, classId: number, stage: number): Promise<RunnerEntryRow[]> =>
       parseRunnerRows(await query(eventId, runsQuery(classId, stage))),

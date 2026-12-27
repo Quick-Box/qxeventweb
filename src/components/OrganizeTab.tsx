@@ -1,6 +1,9 @@
+import { createSignal } from "solid-js";
 import ClassesTab from "~/components/ClassesTab";
+import RadioTab from "~/components/RadioTab";
 import RunsTab from "~/components/RunsTab";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs";
+import type { ClassDef } from "~/lib/classDef";
 import type { Listen } from "~/lib/emitter";
 import type { EventConfig } from "~/lib/eventConfig";
 import type { EventRecord } from "~/schema/event-record-schema";
@@ -17,11 +20,16 @@ export default function OrganizeTab(props: {
   setWorkingStage: (stage: number) => void;
   onRecchng: Listen<RecChng>;
 }) {
+  // Kept here, so the choices survive switching the tabs.
+  const [radioCode, setRadioCode] = createSignal<number | undefined>(undefined);
+  const [radioClass, setRadioClass] = createSignal<ClassDef | undefined>(undefined);
+
   return (
     <Tabs value={props.activeTab} onChange={props.setActiveTab} class="w-full">
       <TabsList class="flex w-full flex-row">
         <TabsTrigger value="runs">Runs</TabsTrigger>
         <TabsTrigger value="classes">Classes</TabsTrigger>
+        <TabsTrigger value="radio">Radio</TabsTrigger>
       </TabsList>
 
       <TabsContent value="runs" class="space-y-4">
@@ -41,6 +49,20 @@ export default function OrganizeTab(props: {
           eventConfig={props.eventConfig}
           workingStage={props.workingStage}
           setWorkingStage={props.setWorkingStage}
+        />
+      </TabsContent>
+
+      <TabsContent value="radio" class="space-y-4">
+        <RadioTab
+          eventId={props.eventId}
+          eventConfig={props.eventConfig}
+          workingStage={props.workingStage}
+          setWorkingStage={props.setWorkingStage}
+          code={radioCode()}
+          setCode={setRadioCode}
+          classDef={radioClass()}
+          setClassDef={setRadioClass}
+          onRecchng={props.onRecchng}
         />
       </TabsContent>
     </Tabs>

@@ -17,6 +17,29 @@ export function createDebounced(fn: () => void, ms: number): () => void {
   };
 }
 
+/**
+ * Returns a function calling `fn` at most once per `ms`: right away when the last call is older, otherwise once that time
+ * has passed. Unlike `createDebounced`, `fn` is called regularly also during a steady stream of calls.
+ * A pending call is dropped when the reactive owner is disposed.
+ */
+export function createThrottled(fn: () => void, ms: number): () => void {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let pending = false;
+  onCleanup(() => clearTimeout(timer));
+  const run = () => {
+    pending = false;
+    timer = setTimeout(() => {
+      timer = undefined;
+      if (pending) run();
+    }, ms);
+    fn();
+  };
+  return () => {
+    if (timer === undefined) run();
+    else pending = true;
+  };
+}
+
 export type LiveRows<R> = {
   rows: Accessor<R[]>;
   /** For patching the loaded rows, e.g. from recchng. */
