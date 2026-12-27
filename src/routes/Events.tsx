@@ -1,4 +1,5 @@
 import { Index, createMemo, createSignal, createEffect } from "solid-js";
+import { A } from "@solidjs/router";
 import QRCode from "qrcode";
 
 import { Button } from "~/components/ui/button";
@@ -244,10 +245,14 @@ function EventsTable() {
       header: "Name",
       cell: (rec: EventTableRecord) => {
         return (
-          <div class="text-sm leading-tight">
-            <a href={`event/${rec.id}`} title={rec.name}>{rec.name}</a>
-            {rec.place && <div class="text-xs opacity-60" title={rec.place}>{rec.place}</div>}
-          </div>
+          // Negative margins cancel the cell padding, so that the link covers the whole cell.
+          <A
+            href={`/event/${rec.id}`}
+            class="group -mx-[2px] -my-[5px] px-[2px] py-[5px] min-h-[38px] flex flex-col justify-center text-sm leading-tight"
+          >
+            <span class="group-hover:underline" title={rec.name}>{rec.name}</span>
+            {rec.place && <span class="text-xs opacity-60" title={rec.place}>{rec.place}</span>}
+          </A>
         );
       },
       sortable: true,
