@@ -120,6 +120,19 @@
     background-color: var(--table-row-striped);
 }
 
+/* Table rows of the first three places, over the striping and under the hover color. */
+.place-1 {
+    background-color: color-mix(in srgb, #22c55e 25%, transparent) !important;
+}
+
+.place-2 {
+    background-color: color-mix(in srgb, #facc15 25%, transparent) !important;
+}
+
+.place-3 {
+    background-color: color-mix(in srgb, #f03cf0 25%, transparent) !important;
+}
+
 .drop-target {
     outline: 2px solid var(--highlight);
     outline-offset: -2px;

@@ -217,6 +217,9 @@ export default function RadioTab(props: {
           variant="striped"
           sortable={true}
           globalFilter={true}
+          rowProps={(row: PunchRow) => ({
+            class: row.position !== undefined && row.position <= 3 ? `place-${row.position}` : undefined,
+          })}
         />
       </div>
     </div>
