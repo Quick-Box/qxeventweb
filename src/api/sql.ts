@@ -3,6 +3,7 @@
  * depends on its table and column names.
  */
 import { FINISH_PUNCH_CODE, isFinishCode } from "~/lib/classDef";
+import { UNREAL_TIME_MSEC } from "~/lib/punch";
 import { RUN_FLAGS } from "~/lib/results";
 import { CARD_FLAGS } from "~/lib/runs";
 
@@ -82,7 +83,7 @@ const RECENT_PUNCHES_LIMIT = 100;
  * A punch of an unknown SI card has no run.
  * The position is the current rank by the run time among all the runners of the class at the station (all the finish ones
  * taken as one), the same times share it. Only the runner's first punch there counts; runners with a result flag
- * (DIS, MP, NC, ...) are not ranked.
+ * (DIS, MP, NC, ...) and punches without a valid time are not ranked.
  * @param filter `code`: only punches of this station, a finish code selects the punches of all the finish ones;
  *   `classId`: only punches of the runners of this class.
  */
@@ -122,6 +123,7 @@ export function recentPunchesQuery(stage: number, { code, classId }: { code?: nu
               ${codeFilter}
               ${classFilter}
               AND punches.runTimeMs > 0
+              AND punches.timeMs < ${UNREAL_TIME_MSEC}
               AND competitors.classId IS NOT NULL
               AND runs.isRunning = true
               AND NOT (${RUN_FLAGS.map(flag => `runs.${flag}`).join(" OR ")})

@@ -31,6 +31,7 @@ describe("queries", () => {
     expect(recentPunchesQuery(2)).not.toContain("punches.code =");
     expect(recentPunchesQuery(2, { code: 101 })).toContain("AND punches.code = 101");
     expect(recentPunchesQuery(2, { code: 900 })).toContain("AND punches.code >= 900");
+    expect(recentPunchesQuery(2)).toContain("AND punches.timeMs < 599940000");
     expect(() => recentPunchesQuery(NaN)).toThrow();
     expect(() => recentPunchesQuery(2, { code: NaN })).toThrow();
     expect(recentPunchesQuery(2)).not.toContain("competitors.classId =");
