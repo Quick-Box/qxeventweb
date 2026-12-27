@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatCourseCode, numberCourseCodes, freeStartSlots, parseClassDefs, parseClassOverviews, parseCourseCodes } from "./classDef";
+import { formatCourseCode, numberCourseCodes, freeStartSlots, parseClassDefs, parseClassOverviews, parseCourseCodes, parseCourseControls } from "./classDef";
 
 describe("parseClassDefs", () => {
   it("reads the class start definitions regardless of column name casing", () => {
@@ -54,16 +54,26 @@ describe("course codes", () => {
     expect(parseCourseCodes(result)).toEqual([11, 31, 45, 901]);
   });
 
+  it("parses the radio flags regardless of their DB type", () => {
+    const result = { fields: [{ name: "code" }, { name: "radio" }], rows: [[11, null], [31, true], [45, 1], [901, false]] } as never;
+    expect(parseCourseControls(result)).toEqual([
+      { code: 11, radio: false },
+      { code: 31, radio: true },
+      { code: 45, radio: true },
+      { code: 901, radio: false },
+    ]);
+  });
+
   it("formats the start and finish codes", () => {
     expect([11, 31, 899, 901].map(formatCourseCode)).toEqual(["S1", "31", "899", "F1"]);
   });
 
   it("numbers the controls only", () => {
-    expect(numberCourseCodes([11, 155, 149, 901])).toEqual([
-      { seq: undefined, label: "S1" },
-      { seq: 1, label: "155" },
-      { seq: 2, label: "149" },
-      { seq: undefined, label: "F1" },
+    expect(numberCourseCodes([11, 155, 149, 901].map(code => ({ code, radio: code === 149 })))).toEqual([
+      { seq: undefined, label: "S1", radio: false },
+      { seq: 1, label: "155", radio: false },
+      { seq: 2, label: "149", radio: true },
+      { seq: undefined, label: "F1", radio: false },
     ]);
   });
 });

@@ -50,9 +50,9 @@ export function classOverviewsQuery(stage: number): string {
     ORDER BY classes.name`;
 }
 
-/** Codes of the course in their order, including the start and finish ones; see `parseCourseCodes`. */
+/** Codes of the course in their order, including the start and finish ones; see `parseCourseControls`. */
 export function courseCodesQuery(courseId: number): string {
-  return `SELECT codes.code
+  return `SELECT codes.code, codes.radio
     FROM coursecodes
     INNER JOIN codes ON codes.id = coursecodes.codeId
     WHERE coursecodes.courseId = ${sqlInt(courseId)}

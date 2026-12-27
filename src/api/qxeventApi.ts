@@ -7,7 +7,7 @@ import { callRpcMethod } from "~/lib/rpc";
 import { createSqlTable } from "~/lib/SqlTable";
 import { makeMapRecursive, rpcMapToObject } from "~/lib/utils";
 import { parseEventConfig, type EventConfig } from "~/lib/eventConfig";
-import { parseClassDefs, parseClassOverviews, parseCourseCodes, type ClassDef, type ClassOverview } from "~/lib/classDef";
+import { parseClassDefs, parseClassOverviews, parseCourseCodes, parseCourseControls, type ClassDef, type ClassOverview, type CourseControl } from "~/lib/classDef";
 import { optionalNumber, parseClassResultRows, parseResultRows, rankResults, type ResultRow } from "~/lib/results";
 import { deleteCompetitorRpcParams, insertCompetitorRpcParams, insertCompetitorRunsRpcParams, saveCompetitorRunsRpcParams, swapStartsRpcParams, updateRunRpcParams, type RunChange } from "~/lib/runEdit";
 import { parseReadCard, type ReadCard } from "~/lib/card";
@@ -141,9 +141,9 @@ export function useQxEventApi() {
     listClassOverviews: async (eventId: number, stage: number): Promise<ClassOverview[]> =>
       parseClassOverviews(await query(eventId, classOverviewsQuery(stage))),
 
-    /** Course codes in their order, see `courseCodesQuery`. */
-    listCourseCodes: async (eventId: number, courseId: number): Promise<number[]> =>
-      parseCourseCodes(await query(eventId, courseCodesQuery(courseId))),
+    /** Course codes with their radio flags in their order, see `courseCodesQuery`. */
+    listCourseCodes: async (eventId: number, courseId: number): Promise<CourseControl[]> =>
+      parseCourseControls(await query(eventId, courseCodesQuery(courseId))),
 
     listRuns: async (eventId: number, classId: number, stage: number): Promise<RunnerEntryRow[]> =>
       parseRunnerRows(await query(eventId, runsQuery(classId, stage))),

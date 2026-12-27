@@ -3,7 +3,7 @@ import { useQxEventApi } from "~/api/qxeventApi";
 import { useWsClient } from "~/context/WsClient";
 import { Dialog, DialogContent } from "~/components/ui/dialog";
 import { Table, type TableColumn } from "~/components/ui/table";
-import { numberCourseCodes, type ClassOverview } from "~/lib/classDef";
+import { numberCourseCodes, type ClassOverview, type CourseControl } from "~/lib/classDef";
 import { createLiveRows, type LiveRows } from "~/lib/reactive";
 import { compareOptional, formatStartTime } from "~/lib/runnerEntry";
 
@@ -163,8 +163,8 @@ function createMediaQuery(query: string): () => boolean {
   return matches;
 }
 
-/** Class course with its codes, the controls numbered. */
-function CourseCodes(props: { classDef: ClassOverview; codes: LiveRows<number> }) {
+/** Class course with its codes, the controls numbered and the radio ones marked. */
+function CourseCodes(props: { classDef: ClassOverview; codes: LiveRows<CourseControl> }) {
   return (
     <>
       <div class="font-medium">
@@ -176,12 +176,20 @@ function CourseCodes(props: { classDef: ClassOverview; codes: LiveRows<number> }
           <Show when={!props.codes.error()} fallback={<div class="text-red-600 text-sm">Load course codes error: {props.codes.error()}</div>}>
             <Show when={props.codes.rows().length > 0} fallback={<span class="text-sm text-muted-foreground">{props.codes.loading() ? "Loading..." : "No codes"}</span>}>
               <table class="font-mono text-sm">
+                <thead>
+                  <tr class="font-sans text-xs text-muted-foreground">
+                    <th />
+                    <th class="text-left font-normal">Code</th>
+                    <th class="pl-3 font-normal">Radio</th>
+                  </tr>
+                </thead>
                 <tbody>
                   <For each={numberCourseCodes(props.codes.rows())}>
                     {code => (
                       <tr>
                         <td class="pr-3 text-right text-muted-foreground">{code.seq ?? ""}</td>
                         <td>{code.label}</td>
+                        <td class="pl-3 text-center">{code.radio ? "✅" : ""}</td>
                       </tr>
                     )}
                   </For>

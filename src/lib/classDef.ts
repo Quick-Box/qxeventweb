@@ -1,4 +1,5 @@
 import type { RpcValue } from "libshv-js";
+import { toBoolean } from "~/lib/results";
 import { createSqlTable, type SqlTable } from "~/lib/SqlTable";
 
 /** A class run in a stage with its start definition, times in minutes. */
@@ -27,6 +28,13 @@ export type ClassOverview = ClassDef & {
   runners: number;
   /** Running runners with a run time. */
   finished: number;
+};
+
+/** A course code, start and finish ones included. */
+export type CourseControl = {
+  code: number;
+  /** Whether the control sends the punches online. */
+  radio: boolean;
 };
 
 function classDefAt(table: SqlTable, i: number): ClassDef {
@@ -82,15 +90,24 @@ export function formatCourseCode(code: number): string {
 }
 
 /** Course code labels with the control sequence numbers, the start and finish codes have none. */
-export function numberCourseCodes(codes: number[]): { seq: number | undefined; label: string }[] {
+export function numberCourseCodes(controls: CourseControl[]): { seq: number | undefined; label: string; radio: boolean }[] {
   let seq = 0;
-  return codes.map(code => {
+  return controls.map(({ code, radio }) => {
     const label = formatCourseCode(code);
-    return { seq: label === code.toString() ? ++seq : undefined, label };
+    return { seq: label === code.toString() ? ++seq : undefined, label, radio };
   });
 }
 
 /** Parses the result of `courseCodesQuery`. */
+export function parseCourseControls(result: RpcValue): CourseControl[] {
+  const table = createSqlTable(result);
+  return Array.from({ length: table.rowCount() }, (_, i) => ({
+    code: Number(table.get(i, "code")),
+    radio: toBoolean(table.get(i, "radio")),
+  }));
+}
+
+/** Parses the result of `runCourseCodesQuery`. */
 export function parseCourseCodes(result: RpcValue): number[] {
   const table = createSqlTable(result);
   return Array.from({ length: table.rowCount() }, (_, i) => Number(table.get(i, "code")));
