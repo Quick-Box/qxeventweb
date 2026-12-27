@@ -64,6 +64,7 @@ export default function ClassesOverview(props: {
       header: "First start",
       cell: row => formatStartTime(row.start * MIN, props.stageStart),
       sortFn: (a, b) => a.start - b.start,
+      align: "right",
       width: "110px",
     },
     {
