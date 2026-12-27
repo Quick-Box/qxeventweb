@@ -109,10 +109,10 @@ export default function RadioTab(props: {
       width: "80px",
     },
     {
-      key: "siid",
-      header: "SI",
-      cell: row => row.siid || "",
-      sortFn: (a, b) => compareOptional(a.siid, b.siid),
+      key: "className",
+      header: "Class",
+      cell: row => row.className,
+      sortFn: (a, b) => compareOptional(a.className || undefined, b.className || undefined),
       width: "100px",
     },
     {
@@ -130,10 +130,10 @@ export default function RadioTab(props: {
       hidden: "hidden sm:table-cell",
     },
     {
-      key: "className",
-      header: "Class",
-      cell: row => row.className,
-      sortFn: (a, b) => compareOptional(a.className || undefined, b.className || undefined),
+      key: "siid",
+      header: "SI",
+      cell: row => row.siid || "",
+      sortFn: (a, b) => compareOptional(a.siid, b.siid),
       width: "100px",
     },
     {
