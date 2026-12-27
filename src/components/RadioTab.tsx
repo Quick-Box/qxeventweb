@@ -138,7 +138,7 @@ export default function RadioTab(props: {
     },
     {
       key: "runtimems",
-      header: "Run time",
+      header: "Split time",
       cell: row => formatPunchRunTime(row.runtimems),
       sortFn: (a, b) => compareOptional(a.runtimems, b.runtimems),
       align: "right",
