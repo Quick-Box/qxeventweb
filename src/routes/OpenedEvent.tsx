@@ -8,7 +8,7 @@ import EventInfoTab from "~/components/EventInfoTab";
 import StartTab from "~/components/StartTab";
 import ResultsTab from "~/components/ResultsTab";
 import LateEntriesTab from "~/components/LateEntriesTab";
-import RunsTab from "~/components/RunsTab";
+import OrganizeTab from "~/components/OrganizeTab";
 
 interface EventProps {
   event_id_str: string;
@@ -21,10 +21,12 @@ const OpenedEvent = (props: EventProps) => {
   const eventId = () => parseInt(props.event_id_str);
   const { eventConfig, eventRecord, workingStage, setWorkingStage, loading, error, onRecchng } = createOpenedEvent(eventId);
   const [activeTab, setActiveTab] = createSignal("start");
+  // Kept here, so the choice survives switching the main tabs.
+  const [organizeTab, setOrganizeTab] = createSignal("runs");
 
   const isOrganizer = createMemo(() => isEventOrganizer(eventRecord(), user()?.email));
-  // The Runs tab disappears when the user signs out or loses the organizer role, even while it is open.
-  const shownTab = () => activeTab() === "runs" && !isOrganizer() ? "start" : activeTab();
+  // The Organize tab disappears when the user signs out or loses the organizer role, even while it is open.
+  const shownTab = () => activeTab() === "organize" && !isOrganizer() ? "start" : activeTab();
 
   return (
     <div class="flex w-full flex-col items-center justify-center p-4">
@@ -56,7 +58,7 @@ const OpenedEvent = (props: EventProps) => {
               <TabsTrigger value="event-info">Event</TabsTrigger>
               <TabsTrigger value="late_entries" disabled={!user()}>Late entries</TabsTrigger>
               <Show when={isOrganizer()}>
-                <TabsTrigger value="runs">Runs</TabsTrigger>
+                <TabsTrigger value="organize">Organize</TabsTrigger>
               </Show>
             </TabsList>
 
@@ -89,8 +91,17 @@ const OpenedEvent = (props: EventProps) => {
               />
             </TabsContent>
 
-            <TabsContent value="runs" class="space-y-4">
-              <RunsTab eventId={eventId()} eventConfig={() => eventConfig} eventRecord={eventRecord} workingStage={workingStage} setWorkingStage={setWorkingStage} onRecchng={onRecchng} />
+            <TabsContent value="organize" class="space-y-4">
+              <OrganizeTab
+                activeTab={organizeTab()}
+                setActiveTab={setOrganizeTab}
+                eventId={eventId()}
+                eventConfig={() => eventConfig}
+                eventRecord={eventRecord}
+                workingStage={workingStage}
+                setWorkingStage={setWorkingStage}
+                onRecchng={onRecchng}
+              />
             </TabsContent>
           </Tabs>
         </div>

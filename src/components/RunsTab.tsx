@@ -7,7 +7,6 @@ import { showToast } from "~/components/ui/toast";
 import { ClassSelector } from "~/components/ClassSelector";
 import { StageSelect } from "~/components/StageSelect";
 import { createFreeStartGaps } from "~/components/freeStartGaps";
-import ClassesDialog from "~/components/ClassesDialog";
 import PrintResultsDialog from "~/components/PrintResultsDialog";
 import RunDetailDialog from "~/components/RunDetailDialog";
 import CardDialog, { runCardTarget, type CardTarget } from "~/components/CardDialog";
@@ -228,7 +227,6 @@ export default function RunsTab(props: {
   ];
 
   const [printOpen, setPrintOpen] = createSignal(false);
-  const [classesOpen, setClassesOpen] = createSignal(false);
 
   const scheduleReload = createDebounced(live.reload, RUNS_RELOAD_DELAY_MS);
 
@@ -268,11 +266,6 @@ export default function RunsTab(props: {
                 {
                   label: "Print results",
                   onClick: () => setPrintOpen(true),
-                  disabled: workingStage() === undefined || status() !== "Connected",
-                },
-                {
-                  label: "Classes",
-                  onClick: () => setClassesOpen(true),
                   disabled: workingStage() === undefined || status() !== "Connected",
                 },
                 {
@@ -321,16 +314,6 @@ export default function RunsTab(props: {
           stageCount={props.eventConfig().stageCount}
           eventName={eventName(props.eventConfig(), props.eventRecord())}
           eventDate={eventDate(props.eventConfig(), props.eventRecord())}
-        />
-
-        <ClassesDialog
-          open={classesOpen()}
-          onClose={() => setClassesOpen(false)}
-          eventId={props.eventId}
-          stage={workingStage()}
-          stageCount={props.eventConfig().stageCount}
-          stageStart={stageStart()}
-          onSelect={setClassDef}
         />
 
         <RunDetailDialog

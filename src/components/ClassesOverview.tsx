@@ -1,43 +1,28 @@
-import { createEffect, createSignal, For, onCleanup, Show } from "solid-js";
+import { createSignal, For, onCleanup, Show } from "solid-js";
 import { useQxEventApi } from "~/api/qxeventApi";
 import { useWsClient } from "~/context/WsClient";
-import { Button } from "~/components/ui/button";
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "~/components/ui/dialog";
+import { Dialog, DialogContent } from "~/components/ui/dialog";
 import { Table, type TableColumn } from "~/components/ui/table";
-import { numberCourseCodes, type ClassDef, type ClassOverview } from "~/lib/classDef";
+import { numberCourseCodes, type ClassOverview } from "~/lib/classDef";
 import { createLiveRows, type LiveRows } from "~/lib/reactive";
 import { compareOptional, formatStartTime } from "~/lib/runnerEntry";
 
 const MIN = 60 * 1000;
 
 /**
- * Overview of the stage classes with their start definitions and runner counts.
- * A click on a class shows its course codes, in a side panel on desktop and in a dialog on small screens;
- * a double click picks the class.
+ * Table of the stage classes with their start definitions and runner counts.
+ * A click on a class shows its course codes, in a side panel on desktop and in a dialog on small screens.
  */
-export default function ClassesDialog(props: {
-  open: boolean;
-  onClose: () => void;
+export default function ClassesOverview(props: {
   eventId: number;
-  stage: number | undefined;
-  stageCount: number;
+  classes: LiveRows<ClassOverview>;
   stageStart: Date | undefined;
-  onSelect: (classDef: ClassDef) => void;
 }) {
   const api = useQxEventApi();
   const { status } = useWsClient();
 
-  const classes = createLiveRows({
-    args: () => {
-      if (!props.open || status() !== "Connected" || props.stage === undefined) return undefined;
-      return { eventId: props.eventId, stage: props.stage };
-    },
-    load: ({ eventId, stage }) => api.listClassOverviews(eventId, stage),
-  });
-
   const [selectedId, setSelectedId] = createSignal<number>();
-  const selected = () => classes.rows().find(row => row.id === selectedId());
-  createEffect(() => { if (!props.open) setSelectedId(undefined); });
+  const selected = () => props.classes.rows().find(row => row.id === selectedId());
 
   const courseCodes = createLiveRows({
     args: () => {
@@ -50,12 +35,6 @@ export default function ClassesDialog(props: {
 
   const desktop = createMediaQuery("(min-width: 640px)");
   const [codesOpen, setCodesOpen] = createSignal(false);
-
-  const pick = (row: ClassOverview) => {
-    const { courseId: _courseId, course: _course, runners: _runners, finished: _finished, ...classDef } = row;
-    props.onSelect(classDef);
-    props.onClose();
-  };
 
   const columns: TableColumn<ClassOverview>[] = [
     {
@@ -113,60 +92,47 @@ export default function ClassesDialog(props: {
   ];
 
   return (
-    <Dialog open={props.open} onOpenChange={open => { if (!open) props.onClose(); }}>
-      <DialogContent resizable>
-        <DialogHeader>
-          <DialogTitle>Classes{props.stageCount > 1 ? ` – stage ${props.stage}` : ""}</DialogTitle>
-        </DialogHeader>
+    <>
+      <Show when={props.classes.error()}>
+        <div class="text-red-600 p-2 border border-red-300 rounded bg-red-50">Load classes error: {props.classes.error()}</div>
+      </Show>
 
-        <Show when={classes.error()}>
-          <div class="text-red-600 p-2 border border-red-300 rounded bg-red-50">Load classes error: {classes.error()}</div>
-        </Show>
-
-        <div class="flex min-h-0 min-w-0 flex-1 gap-4">
-          <div class="min-h-0 min-w-0 flex-1 overflow-auto pr-3 [scrollbar-gutter:stable] rounded-md table-border">
-            <Table
-              data={classes.rows()}
-              columns={columns}
-              loading={classes.loading()}
-              emptyMessage="No classes found"
-              variant="striped"
-              sortable={true}
-              globalFilter={true}
-              onRowClick={(row: ClassOverview) => {
-                setSelectedId(row.id);
-                setCodesOpen(true);
-              }}
-              rowProps={(row: ClassOverview) => ({
-                class: row.id === selectedId() ? "bg-muted" : undefined,
-                onDblClick: () => pick(row),
-              })}
-            />
-          </div>
-
-          <div class="hidden sm:flex flex-col gap-2 p-2 rounded-md table-border w-44 shrink-0 min-h-0">
-            <Show when={selected()} fallback={<div class="text-sm text-muted-foreground">Click a class to see its course codes.</div>}>
-              {row => <CourseCodes classDef={row()} codes={courseCodes} />}
-            </Show>
-          </div>
+      <div class="flex min-h-0 min-w-0 flex-1 gap-4">
+        <div class="min-h-0 min-w-0 flex-1 overflow-auto pr-3 [scrollbar-gutter:stable] rounded-md table-border">
+          <Table
+            data={props.classes.rows()}
+            columns={columns}
+            loading={props.classes.loading()}
+            emptyMessage="No classes found"
+            variant="striped"
+            sortable={true}
+            globalFilter={true}
+            onRowClick={(row: ClassOverview) => {
+              setSelectedId(row.id);
+              setCodesOpen(true);
+            }}
+            rowProps={(row: ClassOverview) => ({
+              class: row.id === selectedId() ? "bg-muted" : undefined,
+            })}
+          />
         </div>
 
-        <Dialog open={codesOpen() && !desktop() && selected() !== undefined} onOpenChange={open => { if (!open) setCodesOpen(false); }}>
-          <DialogContent class="max-w-xs">
-            <Show when={selected()}>
-              {row => <CourseCodes classDef={row()} codes={courseCodes} />}
-            </Show>
-          </DialogContent>
-        </Dialog>
+        {/* Sticky, so the course codes stay visible next to a long class list. */}
+        <div class="hidden sm:flex flex-col gap-2 p-2 rounded-md table-border w-44 shrink-0 min-h-0 sticky top-2 self-start max-h-[calc(100dvh_-_1rem)]">
+          <Show when={selected()} fallback={<div class="text-sm text-muted-foreground">Click a class to see its course codes.</div>}>
+            {row => <CourseCodes classDef={row()} codes={courseCodes} />}
+          </Show>
+        </div>
+      </div>
 
-        <DialogFooter>
-          <Button variant="outline" onClick={classes.reload} disabled={classes.loading() || status() !== "Connected"}>
-            {classes.loading() ? "Loading..." : "Refresh"}
-          </Button>
-          <Button variant="outline" onClick={props.onClose}>Close</Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+      <Dialog open={codesOpen() && !desktop() && selected() !== undefined} onOpenChange={open => { if (!open) setCodesOpen(false); }}>
+        <DialogContent class="max-w-xs">
+          <Show when={selected()}>
+            {row => <CourseCodes classDef={row()} codes={courseCodes} />}
+          </Show>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }
 
