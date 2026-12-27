@@ -122,7 +122,7 @@
 
 /* Table rows of the first three places, over the striping and under the hover color. */
 .place-1 {
-    background-color: color-mix(in srgb, #facc15 25%, transparent) !important;
+    background-color: color-mix(in srgb, #ffc800 50%, transparent) !important;
 }
 
 .place-2 {
