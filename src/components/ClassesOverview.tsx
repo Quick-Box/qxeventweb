@@ -44,6 +44,22 @@ export default function ClassesOverview(props: {
       sortFn: (a, b) => a.name.localeCompare(b.name),
     },
     {
+      key: "length",
+      header: "Length",
+      cell: row => row.length ? `${row.length} m` : "",
+      sortFn: (a, b) => compareOptional(a.length || undefined, b.length || undefined),
+      align: "right",
+      width: "90px",
+    },
+    {
+      key: "climb",
+      header: "Climb",
+      cell: row => row.climb ? `${row.climb} m` : "",
+      sortFn: (a, b) => compareOptional(a.climb || undefined, b.climb || undefined),
+      align: "right",
+      width: "90px",
+    },
+    {
       key: "start",
       header: "First start",
       cell: row => formatStartTime(row.start * MIN, props.stageStart),

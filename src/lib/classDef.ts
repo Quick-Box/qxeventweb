@@ -19,6 +19,10 @@ export type ClassOverview = ClassDef & {
   courseId: number | undefined;
   /** Course name, empty when no course is assigned. */
   course: string;
+  /** Course length in meters, 0 when not set. */
+  length: number;
+  /** Course climb in meters, 0 when not set. */
+  climb: number;
   /** Running runners. */
   runners: number;
   /** Running runners with a run time. */
@@ -49,6 +53,8 @@ export function parseClassOverviews(result: RpcValue): ClassOverview[] {
     ...classDefAt(table, i),
     courseId: optionalId(table.get(i, "courseId")),
     course: String(table.get(i, "courseName") ?? ""),
+    length: Number(table.get(i, "courseLength")),
+    climb: Number(table.get(i, "courseClimb")),
     runners: Number(table.get(i, "runners")),
     finished: Number(table.get(i, "finished")),
   }));

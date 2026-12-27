@@ -27,7 +27,7 @@ export function classesQuery(stage: number): string {
 }
 
 /**
- * Classes of the stage with their start definition, course name and the counts of the running and finished runners; see `parseClassOverviews`.
+ * Classes of the stage with their start definition, course and the counts of the running and finished runners; see `parseClassOverviews`.
  * The runs are counted in a subquery, joining them per competitor would scan the stage runs for each competitor,
  * QuickEvent has no index on `runs.competitorId`.
  */
@@ -35,7 +35,7 @@ export function classOverviewsQuery(stage: number): string {
   const stageId = sqlInt(stage);
   return `SELECT classes.id, classes.name,
       classdefs.startTimeMin, classdefs.startIntervalMin, classdefs.lastStartTimeMin, classdefs.mapCount,
-      classdefs.courseId, courses.name AS courseName,
+      classdefs.courseId, courses.name AS courseName, courses.length AS courseLength, courses.climb AS courseClimb,
       COALESCE(counts.runners, 0) AS runners, COALESCE(counts.finished, 0) AS finished
     FROM classes
     INNER JOIN classdefs ON classdefs.classid = classes.id AND classdefs.stageid = ${stageId}
