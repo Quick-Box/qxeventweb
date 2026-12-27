@@ -78,7 +78,13 @@ const OpenedEvent = (props: EventProps) => {
             </TabsContent>
 
             <TabsContent value="results" class="space-y-4">
-              <ResultsTab eventId={eventId()} eventConfig={() => eventConfig} currentStage={() => eventConfig.currentStage} onRecchng={onRecchng} />
+              <ResultsTab
+                eventId={eventId()}
+                eventConfig={() => eventConfig}
+                eventRecord={eventRecord}
+                currentStage={() => eventConfig.currentStage}
+                onRecchng={onRecchng}
+              />
             </TabsContent>
 
             <TabsContent value="late_entries" class="space-y-4">

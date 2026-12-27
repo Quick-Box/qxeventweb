@@ -1,17 +1,19 @@
 import { createEffect, createMemo, createSignal, onCleanup } from "solid-js";
 import { useWsClient } from "~/context/WsClient";
 import { useQxEventApi } from "~/api/qxeventApi";
-import { Button } from "~/components/ui/button";
+import { HamburgerMenu } from "~/components/ui/hamburger-menu";
 import { Table, type TableColumn } from "~/components/ui/table";
 import { ClassSelector } from "~/components/ClassSelector";
 import { StageSelect } from "~/components/StageSelect";
+import PrintResultsDialog from "~/components/PrintResultsDialog";
 import { ResultStatusBadge } from "~/components/ResultStatusBadge";
 import CardDialog, { runCardTarget, type CardTarget } from "~/components/CardDialog";
 import type { ClassDef } from "~/lib/classDef";
 import { createDebounced, createLiveRows } from "~/lib/reactive";
 import { formatStartTime, fullName } from "~/lib/runnerEntry";
 import { applyRecChngToResults, bestTimems, formatLoss, formatResultTime, isFinished, isOnCourse, resultStatus, type ResultRow } from "~/lib/results";
-import type { EventConfig } from "~/lib/eventConfig";
+import { eventDate, eventName, type EventConfig } from "~/lib/eventConfig";
+import type { EventRecord } from "~/schema/event-record-schema";
 import type { RecChng } from "~/schema/rpc-sql-schema";
 import type { Listen } from "~/lib/emitter";
 
@@ -21,6 +23,7 @@ const RESULTS_RELOAD_DELAY_MS = 1000;
 export default function ResultsTab(props: {
   eventId: number;
   eventConfig: () => EventConfig;
+  eventRecord: () => EventRecord | undefined;
   currentStage: () => number | undefined;
   onRecchng: Listen<RecChng>;
 }) {
@@ -138,6 +141,8 @@ export default function ResultsTab(props: {
     },
   ];
 
+  const [printOpen, setPrintOpen] = createSignal(false);
+
   const scheduleReload = createDebounced(live.reload, RESULTS_RELOAD_DELAY_MS);
 
   props.onRecchng(recchng => {
@@ -164,13 +169,20 @@ export default function ResultsTab(props: {
               disabled={status() !== "Connected"}
             />
           </div>
-          <Button
-            variant="outline"
-            onClick={live.reload}
-            disabled={live.loading() || classId() === undefined || status() !== "Connected"}
-          >
-            {live.loading() ? "Loading..." : "Refresh"}
-          </Button>
+          <HamburgerMenu
+            items={[
+              {
+                label: "Print results",
+                onClick: () => setPrintOpen(true),
+                disabled: stage() === undefined || status() !== "Connected",
+              },
+              {
+                label: live.loading() ? "Loading..." : "Refresh",
+                onClick: live.reload,
+                disabled: live.loading() || classId() === undefined || status() !== "Connected",
+              },
+            ]}
+          />
         </div>
 
         {live.error() && (
@@ -190,6 +202,17 @@ export default function ResultsTab(props: {
             globalFilter={true}
           />
         </div>
+
+        <PrintResultsDialog
+          open={printOpen()}
+          onClose={() => setPrintOpen(false)}
+          eventId={props.eventId}
+          stage={stage()}
+          stageCount={props.eventConfig().stageCount}
+          eventName={eventName(props.eventConfig(), props.eventRecord())}
+          eventDate={eventDate(props.eventConfig(), props.eventRecord())}
+        />
+
         <CardDialog eventId={props.eventId} target={cardTarget()} onClose={() => setCardTarget(undefined)} />
       </div>
     </div>
