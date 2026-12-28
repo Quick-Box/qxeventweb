@@ -1,4 +1,4 @@
-import { createSignal } from "solid-js";
+import { createSignal, Show } from "solid-js";
 
 import { Button } from "~/components/ui/button";
 import {
@@ -24,6 +24,7 @@ import {
   effectiveStartTime,
   lateEntryKind,
   type LateEntry,
+  type QxChange,
   type RunnerEntryRow,
   type RunInfo,
 } from "~/lib/runnerEntry";
@@ -146,14 +147,14 @@ export function createLateEntryDialogController(args: {
 
   const errorTitle = () => args.updateErrorTitle ?? "Update late entry error";
 
-  const saveLateEntry = async (changeId: number | undefined, lateEntry: LateEntry): Promise<boolean> => {
+  const saveLateEntry = async (change: QxChange | undefined, lateEntry: LateEntry): Promise<boolean> => {
     const stageId = args.stage();
     if (stageId === undefined) {
       showToast({ title: errorTitle(), description: "Stage is not set", variant: "destructive" });
       return false;
     }
     try {
-      await api.updateLateEntry(args.eventId(), stageId, changeId, lateEntry);
+      await api.updateLateEntry(args.eventId(), stageId, change, lateEntry);
       return true;
     } catch (error) {
       showToast({ title: errorTitle(), description: errorMessage(error), variant: "destructive" });
@@ -167,10 +168,26 @@ export function createLateEntryDialogController(args: {
     if (!form?.edit) return;
 
     const isNewLateEntry = form.change === undefined;
-    const saved = await saveLateEntry(form.change?.id, form.edit);
+    const saved = await saveLateEntry(form.change, form.edit);
     if (!saved) return;
-    showToast({ title: "Update late entry success" });
+    showToast(args.eventRecord()?.db_mode === "Replica"
+      ? { title: "Late entry queued", description: "It will be processed once QuickEvent is connected" }
+      : { title: "Update late entry success" });
     if (isNewLateEntry) args.onNewLateEntrySaved?.();
+  };
+
+  /** Withdraws the queued late entry before QuickEvent processes it. */
+  const cancelQueued = async () => {
+    const queuedId = draft()?.change?.queuedId;
+    const stageId = args.stage();
+    closeDialog();
+    if (queuedId === undefined || stageId === undefined) return;
+    try {
+      await api.cancelQueuedLateEntry(args.eventId(), stageId, queuedId);
+      showToast({ title: "Queued late entry cancelled" });
+    } catch (error) {
+      showToast({ title: "Cancel late entry error", description: errorMessage(error), variant: "destructive" });
+    }
   };
 
   return {
@@ -192,6 +209,8 @@ export function createLateEntryDialogController(args: {
     loadRegistration,
     closeDialog,
     acceptDialog,
+    canCancelQueued: () => draft()?.change?.queuedId !== undefined && canEdit(draft()),
+    cancelQueued,
   };
 }
 
@@ -320,6 +339,9 @@ function LateEntryDialog(props: { controller: LateEntryDialogController }) {
             disabled={true}
           />
           <div class="flex gap-2">
+            <Show when={c.canCancelQueued()}>
+              <Button variant="destructive" onClick={c.cancelQueued}>Withdraw</Button>
+            </Show>
             <Button variant="outline" onClick={c.closeDialog}>{c.canEditForm() ? "Cancel" : "Close"}</Button>
             <Button onClick={c.acceptDialog} disabled={!c.canEditForm()}>{"Save Changes"}</Button>
           </div>

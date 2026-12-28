@@ -178,6 +178,23 @@ export function lateEntriesQuery(stage: number, ownerId: string | undefined, cha
     ORDER BY qxchanges.id DESC`;
 }
 
+/** Runs with their class names, the targets of queued late entries; see `queuedLateEntryRows`. */
+export function runInfosQuery(runIds: number[]): string {
+  if (runIds.length === 0) throw new Error("No run to query");
+  return `SELECT runs.id AS run_id, runs.siid, runs.starttimems,
+      competitors.id AS competitor_id, competitors.firstname, competitors.lastname, competitors.registration,
+      classes.name AS class_name
+    FROM runs
+    INNER JOIN competitors ON runs.competitorid = competitors.id
+    LEFT JOIN classes ON competitors.classid = classes.id
+    WHERE runs.id IN (${runIds.map(sqlInt).join(", ")})`;
+}
+
+export function classNamesQuery(classIds: number[]): string {
+  if (classIds.length === 0) throw new Error("No class to query");
+  return `SELECT id, name FROM classes WHERE id IN (${classIds.map(sqlInt).join(", ")})`;
+}
+
 const RUN_FLAG_COLUMNS = RUN_FLAGS.map(flag => `runs.${flag}`).join(", ");
 
 /** Running runs of a class in the stage with their result fields; see `parseResultRows`. */

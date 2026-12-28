@@ -6,10 +6,11 @@ import { parse } from "valibot";
 import { parseEventRecord, useQxEventApi } from "~/api/qxeventApi";
 import { showToast } from "~/components/ui/toast";
 import { useAppConfig } from "~/context/AppConfig";
+import { useAuth } from "~/context/AuthContext";
 import { useWsClient } from "~/context/WsClient";
 import { createEmitter } from "~/lib/emitter";
-import { EventConfig } from "~/lib/eventConfig";
-import { createDebounced, errorMessage } from "~/lib/reactive";
+import { EventConfig, isEventOrganizer } from "~/lib/eventConfig";
+import { createDebounced, createLiveRows, errorMessage } from "~/lib/reactive";
 import { subscribeSignal } from "~/lib/rpc";
 import type { EventRecord } from "~/schema/event-record-schema";
 import { RecChngSchema, type RecChng } from "~/schema/rpc-sql-schema";
@@ -24,6 +25,7 @@ export function createOpenedEvent(eventId: () => number) {
   const api = useQxEventApi();
   const appConfig = useAppConfig();
   const { wsClient, status } = useWsClient();
+  const { user } = useAuth();
 
   const [workingStage, setWorkingStage] = createSignal<number | undefined>(undefined);
   const [eventConfig, setEventConfig] = createStore(new EventConfig());
@@ -114,6 +116,21 @@ export function createOpenedEvent(eventId: () => number) {
   // The reset reopens a closed event, the page shows it, so it has to be open.
   const scheduleEventReset = debouncedReload(() => loadEvent(true), "event");
 
+  // Late entries waiting for QuickEvent, qxeventd queues them only in Replica DB mode and lists them only to signed-in users.
+  const queuedArgs = () => {
+    const record = eventRecord();
+    const userId = user()?.email;
+    if (record?.id !== eventId() || record.db_mode !== "Replica" || !userId) return undefined;
+    // The user and their role are here to load the rows again when they change.
+    return { eventId: record.id, stage: eventConfig.currentStage, userId, isOrganizer: isEventOrganizer(record, userId) };
+  };
+  const queued = createLiveRows({
+    args: () => status() === "Connected" ? queuedArgs() : undefined,
+    load: ({ eventId, stage }) => api.listQueuedLateEntries(eventId, stage),
+    onError: e => showToast({ title: "Reload queued late entries error", description: errorMessage(e), variant: "destructive" }),
+  });
+  const scheduleQueuedReload = createDebounced(queued.reload, RELOAD_DEBOUNCE_MS);
+
   // Load the event when connected and when the event id changes.
   createEffect(() => {
     if (status() !== "Connected" || !(eventId() > 0)) return;
@@ -142,6 +159,8 @@ export function createOpenedEvent(eventId: () => number) {
       }
     });
 
+    subscribeSignal(client, ShvRI.fromPathMethodSignal(appConfig.eventApiPath(id), "queuedLateEntries", "queuedLateEntriesChng"), scheduleQueuedReload);
+
     // qxeventd closes the event when its DB is replaced (and reopens it), on expiry or on request;
     // the data shown may be stale then, so the whole event state is reset and reloaded.
     subscribeSignal(client, ShvRI.fromPathMethodSignal(appConfig.eventApiPath(id), "", "isOpenChng"), (_path, _signal, param) => {
@@ -164,6 +183,9 @@ export function createOpenedEvent(eventId: () => number) {
     setWorkingStage,
     loading,
     error,
+    /** Late entries of the current stage waiting for QuickEvent, the user's own ones or all of them for an organizer. */
+    queuedLateEntries: () => queuedArgs() ? queued.rows() : [],
+    reloadQueuedLateEntries: queued.reload,
     /** Calls the handler for each recchng of the event DB while the calling component lives. */
     onRecchng: eventRecchng.listen,
   };

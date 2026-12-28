@@ -15,7 +15,7 @@ import { parseReadCard, type ReadCard } from "~/lib/card";
 import { inflate, parseSnapshotStat, readChunks } from "~/lib/pullDb";
 import { checkQbeData, deflate, parseMaxWrite, sha1, writeChunks } from "~/lib/pushDb";
 import { parseRunRows, parseStageRunRows, sortRuns, type RunRow } from "~/lib/runs";
-import { lateEntryRpcParams, parseRunnerEntryRows, parseRunnerRows, type LateEntry, type RunnerEntryRow } from "~/lib/runnerEntry";
+import { changeRunId, lateEntryRpcParams, parseQueuedLateEntries, parseRunnerEntryRows, parseRunnerRows, queuedLateEntryRows, type LateEntry, type QxChange, type RunnerEntryRow } from "~/lib/runnerEntry";
 import {
   CreateEventParamSchema,
   CreateEventResultSchema,
@@ -28,7 +28,7 @@ import {
   type EventRecord,
   type EventTableRecord,
 } from "~/schema/event-record-schema";
-import { CONFIG_QUERY, RADIO_CODES_QUERY, RENTED_CARDS_QUERY, classOverviewsQuery, classRunsQuery, courseCodesQuery, classesQuery, competitorRunIdsQuery, competitorRunsQuery, lateEntriesQuery, recentPunchesQuery, registrationQuery, resultsQuery, runCardQuery, runCourseCodesQuery, runsQuery, searchRegistrationsQuery, stageResultsQuery } from "./sql";
+import { CONFIG_QUERY, RADIO_CODES_QUERY, RENTED_CARDS_QUERY, classNamesQuery, classOverviewsQuery, classRunsQuery, courseCodesQuery, classesQuery, competitorRunIdsQuery, competitorRunsQuery, lateEntriesQuery, recentPunchesQuery, registrationQuery, resultsQuery, runCardQuery, runCourseCodesQuery, runInfosQuery, runsQuery, searchRegistrationsQuery, stageResultsQuery } from "./sql";
 
 /** Parses the `eventRecord` result or the `eventRecordChng` signal param. */
 export function parseEventRecord(value: unknown): EventRecord {
@@ -253,9 +253,33 @@ export function useQxEventApi() {
       }));
     },
 
-    /** Creates (no `changeId`) or updates a late entry. */
-    updateLateEntry: async (eventId: number, stageId: number, changeId: number | undefined, lateEntry: LateEntry): Promise<void> => {
-      await call(config.eventApiPath(eventId), "updateLateEntry", lateEntryRpcParams(stageId, changeId, lateEntry));
+    /** Late entries of the stage waiting for QuickEvent in Replica DB mode, newest first.
+     * All of them for an organizer, only the own ones for the others. Changes are signalled by `queuedLateEntriesChng`. */
+    listQueuedLateEntries: async (eventId: number, stage: number): Promise<RunnerEntryRow[]> => {
+      const result = await call(config.eventApiPath(eventId), "queuedLateEntries", makeMapRecursive({ stage_id: stage }));
+      const changes = parseQueuedLateEntries((result as unknown[]).map(rpcMapToObject));
+      const runIds = [...new Set(changes.flatMap(change => changeRunId(change.lateEntry) ?? []))];
+      const classIds = [...new Set(changes.flatMap(change => change.lateEntry.kind.NewEntry?.classId ?? []))];
+      const [runs, classes] = await Promise.all([
+        runIds.length > 0 ? query(eventId, runInfosQuery(runIds)) : undefined,
+        classIds.length > 0 ? query(eventId, classNamesQuery(classIds)) : undefined,
+      ]);
+      const classNames = new Map<number, string>();
+      if (classes !== undefined) {
+        const table = createSqlTable(classes);
+        for (let i = 0; i < table.rowCount(); i++) classNames.set(parse(number(), table.get(i, "id")), table.get(i, "name")?.toString() ?? "");
+      }
+      return queuedLateEntryRows(changes, runs, classNames);
+    },
+
+    /** Creates (no `change`) or updates a late entry, it is queued for QuickEvent in Replica DB mode. */
+    updateLateEntry: async (eventId: number, stageId: number, change: QxChange | undefined, lateEntry: LateEntry): Promise<void> => {
+      await call(config.eventApiPath(eventId), "updateLateEntry", lateEntryRpcParams(stageId, change, lateEntry));
+    },
+
+    /** Cancels a queued late entry, fails when QuickEvent has read it already. */
+    cancelQueuedLateEntry: async (eventId: number, stageId: number, queuedId: number): Promise<void> => {
+      await call(config.eventApiPath(eventId), "updateLateEntry", makeMapRecursive({ stage_id: stageId, queued_id: queuedId }));
     },
   };
 }

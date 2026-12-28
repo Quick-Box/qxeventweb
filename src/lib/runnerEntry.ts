@@ -1,5 +1,5 @@
 import { makeMap, type RpcValue } from "libshv-js";
-import { object, number, string, parse, safeParse, type InferOutput, optional, boolean, union, pipe, transform, unknown } from "valibot";
+import { array, date, object, number, string, parse, safeParse, type InferOutput, optional, boolean, union, pipe, transform, unknown, nullish } from "valibot";
 
 import { createSqlTable } from "~/lib/SqlTable";
 import { normalizedRecChngRecord, num, str, type RecChngRecord } from "~/lib/recChng";
@@ -44,9 +44,17 @@ export type RunInfo = {
   starttimems?: number;
 };
 
-/** A `qxchanges` record holding a LateEntry. */
+/** Status of a late entry waiting for QuickEvent in Replica DB mode, it is not in `qxchanges` yet. */
+export const QUEUED_STATUS = "Queued";
+
+/** A `qxchanges` record holding a LateEntry, or a late entry waiting for QuickEvent. */
 export type QxChange = {
-  id: number;
+  /** `qxchanges` ID, a queued new late entry has none. */
+  id?: number;
+  /** qxeventd's feed record ID of a queued late entry. */
+  queuedId?: number;
+  /** QuickEvent is processing the queued late entry, it cannot be changed. */
+  delivered?: boolean;
   created?: string;
   user_id?: string;
   status: string;
@@ -145,13 +153,14 @@ export function effectiveStartTime(row: RunnerEntryRow): number | undefined {
 
 /**
  * A row without a change (a run not changed yet, or a new entry) can be edited by anyone,
- * a pending change only by its owner or an organizer.
+ * a pending or queued change only by its owner or an organizer, a queued one until QuickEvent reads it.
  */
 export function canEditLateEntry(row: RunnerEntryRow | undefined, userId: string | undefined, isOrganizer: boolean): boolean {
   if (!userId || !row) return false;
   const change = row.change;
   if (!change) return true;
-  if (change.status !== "Pending") return false;
+  if (change.status !== "Pending" && change.status !== QUEUED_STATUS) return false;
+  if (change.delivered) return false;
   return isOrganizer || change.user_id === userId;
 }
 
@@ -207,10 +216,12 @@ export function changeRunId(lateEntry: LateEntry): number | undefined {
   return lateEntry.kind.Update?.runId ?? lateEntry.kind.DeleteEntry?.runId;
 }
 
-export function lateEntryRpcParams(stageId: number, changeId: number | undefined, lateEntry: LateEntry) {
+/** Which late entry is being changed, a new one is created without a `change`. */
+export function lateEntryRpcParams(stageId: number, change: Pick<QxChange, "id" | "queuedId"> | undefined, lateEntry: LateEntry) {
   return makeMap({
     stage_id: stageId,
-    change_id: changeId,
+    // A queued late entry is addressed by its feed record, not by the `qxchanges` record it changes.
+    ...(change?.queuedId === undefined ? { change_id: change?.id } : { queued_id: change.queuedId }),
     late_entry: makeMap({
       ...lateEntry,
       kind: makeMap(Object.fromEntries(
@@ -315,6 +326,72 @@ export function applyRecChngToRuns(rows: RunnerEntryRow[], recchng: RecChng, onC
     default:
       return rows;
   }
+}
+
+const nullishToUndefined = <T>(value: T | null | undefined): T | undefined => value ?? undefined;
+
+const QueuedLateEntriesSchema = array(object({
+  id: number(),
+  created: optional(date()),
+  user_id: pipe(nullish(string()), transform(nullishToUndefined)),
+  change_id: pipe(nullish(number()), transform(nullishToUndefined)),
+  late_entry: pipe(nullish(LateEntrySchema), transform(nullishToUndefined)),
+  delivered: boolean(),
+}));
+
+/** Parses the `queuedLateEntries` result, newest first. Queued drops of late entries are left out. */
+export function parseQueuedLateEntries(result: unknown): QxChange[] {
+  const entries = parse(QueuedLateEntriesSchema, result);
+  return entries.flatMap(({ id, created, user_id, change_id, late_entry, delivered }) => late_entry ? [{
+    id: change_id,
+    queuedId: id,
+    delivered,
+    created: created?.toISOString(),
+    user_id,
+    status: QUEUED_STATUS,
+    status_message: delivered ? "Being processed by QuickEvent" : "Waiting for QuickEvent",
+    paid: false,
+    lateEntry: late_entry,
+  }] : []).reverse();
+}
+
+/**
+ * Rows of the queued late entries.
+ * @param runs result of `runInfosQuery`, undefined when no entry refers to a run
+ * @param classNames class names by class ID
+ */
+export function queuedLateEntryRows(changes: QxChange[], runs: RpcValue | undefined, classNames: Map<number, string>): RunnerEntryRow[] {
+  const runRows = new Map((runs === undefined ? [] : parseSqlRows(runs)).map(row => [row.run_id, row]));
+  return changes.map(change => {
+    const runRow = runRows.get(changeRunId(change.lateEntry));
+    const classId = change.lateEntry.kind.NewEntry?.classId;
+    return {
+      run: runRow && runInfoFromSqlRow(runRow),
+      class_name: runRow?.class_name ?? (classId === undefined ? undefined : classNames.get(classId)) ?? "",
+      change,
+    };
+  });
+}
+
+/** Late entries with the queued ones first. A late entry with a queued change is shown only once, as the queued one. */
+export function withQueuedLateEntries(rows: RunnerEntryRow[], queued: RunnerEntryRow[]): RunnerEntryRow[] {
+  if (queued.length === 0) return rows;
+  const changedIds = new Set(queued.flatMap(row => row.change?.id ?? []));
+  return [...queued, ...rows.filter(row => row.change?.id === undefined || !changedIds.has(row.change.id))];
+}
+
+/** Runs with the queued late entries as their changes, the newest one wins. */
+export function runsWithQueuedLateEntries(rows: RunnerEntryRow[], queued: RunnerEntryRow[]): RunnerEntryRow[] {
+  if (queued.length === 0) return rows;
+  const changes = new Map<number, QxChange>();
+  for (const { change } of queued) {
+    const runId = change && changeRunId(change.lateEntry);
+    if (change && runId !== undefined && !changes.has(runId)) changes.set(runId, change);
+  }
+  return rows.map(row => {
+    const change = row.run && changes.get(row.run.run_id);
+    return change ? { ...row, change } : row;
+  });
 }
 
 export function parseRunnerEntryRows(result: RpcValue): RunnerEntryRow[] {

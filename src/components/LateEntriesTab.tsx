@@ -9,7 +9,7 @@ import LateEntryDialog, { createLateEntryDialogController } from "~/components/L
 import { useWsClient } from "~/context/WsClient";
 import { useAuth } from "~/context/AuthContext";
 import { useQxEventApi } from "~/api/qxeventApi";
-import { applyRecChngToLateEntries, compareOptional, type RunnerEntryRow } from "~/lib/runnerEntry";
+import { applyRecChngToLateEntries, compareOptional, QUEUED_STATUS, withQueuedLateEntries, type RunnerEntryRow } from "~/lib/runnerEntry";
 import { createLiveRows, errorMessage } from "~/lib/reactive";
 import { type RecChng, SqlOperation } from "~/schema/rpc-sql-schema";
 import type { Listen } from "~/lib/emitter";
@@ -42,6 +42,12 @@ function StatusIcon(props: { status?: string }) {
           P
         </span>
       );
+    case QUEUED_STATUS:
+      return (
+        <span class="inline-flex size-6 items-center justify-center rounded-full bg-gray-500 text-white text-sm font-bold" title="Queued, waiting for QuickEvent" aria-label="Queued">
+          Q
+        </span>
+      );
     default:
       return <span class="text-muted-foreground">—</span>;
   }
@@ -68,7 +74,7 @@ function LateEntriesTable(props: {
     {
       key: "id",
       header: "ID",
-      cell: (row: RunnerEntryRow) => row.change?.id.toString() ?? "",
+      cell: (row: RunnerEntryRow) => row.change?.id?.toString() ?? "",
       sortable: true,
       sortFn: (a: RunnerEntryRow, b: RunnerEntryRow) => compareOptional(a.change?.id, b.change?.id),
       width: "64px",
@@ -155,6 +161,8 @@ const LateEntriesTab = (props: {
   eventConfig: () => EventConfig;
   eventRecord: () => EventRecord | undefined;
   stage: () => number | undefined;
+  queuedLateEntries: () => RunnerEntryRow[];
+  reloadQueuedLateEntries: () => void;
   onRecchng: Listen<RecChng>;
 }) => {
   const { status } = useWsClient();
@@ -185,13 +193,18 @@ const LateEntriesTab = (props: {
     load: ({ eventId, stage, ownerId }) => api.listLateEntries(eventId, stage, ownerId),
     onError: error => showToast({ title: "Reload late entries error", description: errorMessage(error), variant: "destructive" }),
   });
-  const rows = live.rows;
+  const rows = createMemo(() => withQueuedLateEntries(live.rows(), props.queuedLateEntries()));
+
+  const reload = () => {
+    live.reload();
+    props.reloadQueuedLateEntries();
+  };
 
   const tableRows = () => {
     const status = statusFilter();
     const owner = currentUserIsOrganizer() ? ownerFilter() : undefined;
     return rows().filter(row =>
-      (!status || row.change?.status === status) && (!owner || row.change?.user_id === owner));
+      (!status || row.change?.status === status || (status === "Pending" && row.change?.status === QUEUED_STATUS)) && (!owner || row.change?.user_id === owner));
   };
 
   /** Owners of the loaded late entries, the selected owner is kept even when none of its rows is left. */
@@ -254,7 +267,7 @@ const LateEntriesTab = (props: {
               variant="outline"
               size="sm"
             />
-            <Button variant="outline" onClick={live.reload} disabled={live.loading() || status() !== "Connected"}>
+            <Button variant="outline" onClick={reload} disabled={live.loading() || status() !== "Connected"}>
               {live.loading() ? "Loading..." : "Refresh"}
             </Button>
           </div>

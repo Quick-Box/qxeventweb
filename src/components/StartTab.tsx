@@ -10,7 +10,7 @@ import LateEntryDialog, { createLateEntryDialogController } from "~/components/L
 import { useWsClient } from "~/context/WsClient";
 import { useAuth } from "~/context/AuthContext";
 import { useQxEventApi } from "~/api/qxeventApi";
-import { applyRecChngToRuns, compareOptional, effectiveStartTime, sortByStartTime, type RunnerEntryRow } from "~/lib/runnerEntry";
+import { applyRecChngToRuns, compareOptional, effectiveStartTime, runsWithQueuedLateEntries, sortByStartTime, type RunnerEntryRow } from "~/lib/runnerEntry";
 import type { ClassDef } from "~/lib/classDef";
 import { num } from "~/lib/recChng";
 import { createDebounced, createLiveRows, errorMessage } from "~/lib/reactive";
@@ -99,6 +99,7 @@ const StartTab = (props: {
   eventConfig: () => EventConfig,
   eventRecord: () => EventRecord | undefined,
   stage: () => number | undefined,
+  queuedLateEntries: () => RunnerEntryRow[],
   onRecchng: Listen<RecChng>,
   onNewLateEntrySaved?: () => void,
 }) => {
@@ -123,7 +124,7 @@ const StartTab = (props: {
     load: ({ eventId, classId, stage }) => api.listRuns(eventId, classId, stage),
     onError: error => showToast({ title: "Reload table error", description: errorMessage(error), variant: "destructive" }),
   });
-  const rows = runs.rows;
+  const rows = createMemo(() => runsWithQueuedLateEntries(runs.rows(), props.queuedLateEntries()));
 
   const lateEntryDialog = createLateEntryDialogController({
     eventId,
@@ -151,7 +152,7 @@ const StartTab = (props: {
   const scheduleReload = createDebounced(runs.reload, NEW_COMPETITOR_RELOAD_DELAY_MS);
 
   props.onRecchng(recchng => {
-    runs.setRows(applyRecChngToRuns(rows(), recchng, record => {
+    runs.setRows(prev => applyRecChngToRuns(prev, recchng, record => {
       const recordClassId = num(record?.classid);
       if (recordClassId !== undefined && recordClassId === classId()) scheduleReload();
     }));

@@ -5,9 +5,14 @@ import {
   applyRecChngToRuns,
   canEditLateEntry,
   changeFromSqlRow,
+  lateEntryRpcParams,
+  parseQueuedLateEntries,
   parseSqlRows,
   patchRunInfo,
+  queuedLateEntryRows,
   runInfoFromSqlRow,
+  runsWithQueuedLateEntries,
+  withQueuedLateEntries,
   type QxChange,
   type RunnerEntryRow,
   sortByStartTime,
@@ -190,5 +195,53 @@ describe("sortByStartTime", () => {
     });
     const sorted = sortByStartTime([row(1), row(2, 1000, 5000), row(3, 3000), row(4, 2000)]);
     expect(sorted.map(r => r.run?.run_id)).toEqual([4, 3, 2, 1]);
+  });
+});
+
+describe("queued late entries", () => {
+  const queuedEntry = (id: number, kind: object, extra: object = {}) =>
+    ({ id, created: new Date("2026-12-28T10:00:00Z"), user_id: "a@b.cz", stage_id: 2, change_id: null, late_entry: { kind }, delivered: false, ...extra });
+  const queued = parseQueuedLateEntries([
+    queuedEntry(1, { NewEntry: { classId: 5 } }),
+    queuedEntry(2, { Update: { runId: 1 } }, { change_id: 10, delivered: true }),
+    queuedEntry(3, {}, { change_id: 11, late_entry: null }),
+  ]);
+
+  it("are parsed newest first without drops", () => {
+    expect(queued.map(c => [c.queuedId, c.id, c.status, c.delivered])).toEqual([[2, 10, "Queued", true], [1, undefined, "Queued", false]]);
+    expect(queued[0].created).toBe("2026-12-28T10:00:00.000Z");
+  });
+
+  it("can be edited by their owner until delivered", () => {
+    expect(canEditLateEntry({ class_name: "H21", change: queued[1] }, "a@b.cz", false)).toBe(true);
+    expect(canEditLateEntry({ class_name: "H21", change: queued[1] }, "x@y.cz", false)).toBe(false);
+    expect(canEditLateEntry({ class_name: "H21", change: queued[0] }, "a@b.cz", true)).toBe(false);
+  });
+
+  it("get the run and class names", () => {
+    const runs = { fields: ["run_id", "competitor_id", "lastname", "class_name"].map(name => ({ name })), rows: [[1, 11, "Novak", "H21"]] } as never;
+    const rows = queuedLateEntryRows(queued, runs, new Map([[5, "D21"]]));
+    expect(rows.map(r => [r.run?.lastname, r.class_name])).toEqual([["Novak", "H21"], [undefined, "D21"]]);
+    // a run missing in the replica does not hide the entry
+    expect(queuedLateEntryRows(queued, undefined, new Map())).toHaveLength(2);
+  });
+
+  it("replace the late entry they change", () => {
+    const queuedRows = queuedLateEntryRows(queued, undefined, new Map());
+    const rows: RunnerEntryRow[] = [{ class_name: "H21", change: change({ id: 12 }) }, { class_name: "H21", change: change({ id: 10 }) }];
+    expect(withQueuedLateEntries(rows, queuedRows).map(r => [r.change?.queuedId, r.change?.id])).toEqual([[2, 10], [1, undefined], [undefined, 12]]);
+    expect(withQueuedLateEntries(rows, [])).toBe(rows);
+  });
+
+  it("are shown as changes of their runs", () => {
+    const rows: RunnerEntryRow[] = [{ class_name: "H21", run: { run_id: 1, competitor_id: 11 } }, { class_name: "H21", run: { run_id: 2, competitor_id: 12 } }];
+    const result = runsWithQueuedLateEntries(rows, queuedLateEntryRows(queued, undefined, new Map()));
+    expect(result.map(r => r.change?.queuedId)).toEqual([2, undefined]);
+  });
+
+  it("are addressed by the feed record ID", () => {
+    expect(lateEntryRpcParams(2, queued[0], queued[0].lateEntry)).toMatchObject({ stage_id: 2, queued_id: 2 });
+    expect(lateEntryRpcParams(2, queued[0], queued[0].lateEntry)).not.toHaveProperty("change_id");
+    expect(lateEntryRpcParams(2, change(), change().lateEntry)).toMatchObject({ change_id: 10 });
   });
 });
