@@ -8,6 +8,7 @@ import {
   lateEntryRpcParams,
   parseQueuedLateEntries,
   parseSqlRows,
+  queuedChngConcernsUser,
   patchRunInfo,
   queuedLateEntryRows,
   runInfoFromSqlRow,
@@ -237,6 +238,21 @@ describe("queued late entries", () => {
     const rows: RunnerEntryRow[] = [{ class_name: "H21", run: { run_id: 1, competitor_id: 11 } }, { class_name: "H21", run: { run_id: 2, competitor_id: 12 } }];
     const result = runsWithQueuedLateEntries(rows, queuedLateEntryRows(queued, undefined, new Map()));
     expect(result.map(r => r.change?.queuedId)).toEqual([2, undefined]);
+  });
+
+  it("are reloaded only when the change concerns the user", () => {
+    const user = { stage: 2, userId: "a@b.cz", isOrganizer: false };
+    const organizer = { stage: 2, userId: "o@b.cz", isOrganizer: true };
+    const own = { stage_id: 2, user_id: "a@b.cz" };
+    const other = { stage_id: 2, user_id: "x@y.cz" };
+    expect(queuedChngConcernsUser([other, own], user)).toBe(true);
+    expect(queuedChngConcernsUser([other], user)).toBe(false);
+    expect(queuedChngConcernsUser([other], organizer)).toBe(true);
+    expect(queuedChngConcernsUser([{ ...own, stage_id: 3 }], user)).toBe(false);
+    expect(queuedChngConcernsUser([{ ...own, stage_id: 3 }], organizer)).toBe(false);
+    // older qxeventd
+    expect(queuedChngConcernsUser(null, user)).toBe(true);
+    expect(queuedChngConcernsUser(undefined, user)).toBe(true);
   });
 
   it("are addressed by the feed record ID", () => {

@@ -339,6 +339,21 @@ const QueuedLateEntriesSchema = array(object({
   delivered: boolean(),
 }));
 
+const QueuedLateEntriesChngSchema = array(object({
+  stage_id: nullish(number()),
+  user_id: nullish(string()),
+}));
+
+/**
+ * Whether the `queuedLateEntriesChng` signal is about late entries the user can see: the own ones, or all of the stage for an organizer.
+ * True also for an unknown param, an older qxeventd does not tell whose late entries changed.
+ */
+export function queuedChngConcernsUser(param: unknown, args: { stage: number; userId: string; isOrganizer: boolean }): boolean {
+  const changes = safeParse(QueuedLateEntriesChngSchema, param);
+  if (!changes.success) return true;
+  return changes.output.some(change => change.stage_id === args.stage && (args.isOrganizer || change.user_id === args.userId));
+}
+
 /** Parses the `queuedLateEntries` result, newest first. Queued drops of late entries are left out. */
 export function parseQueuedLateEntries(result: unknown): QxChange[] {
   const entries = parse(QueuedLateEntriesSchema, result);

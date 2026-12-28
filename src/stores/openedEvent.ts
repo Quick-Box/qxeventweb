@@ -12,6 +12,8 @@ import { createEmitter } from "~/lib/emitter";
 import { EventConfig, isEventOrganizer } from "~/lib/eventConfig";
 import { createDebounced, createLiveRows, errorMessage } from "~/lib/reactive";
 import { subscribeSignal } from "~/lib/rpc";
+import { queuedChngConcernsUser } from "~/lib/runnerEntry";
+import { rpcMapToObject } from "~/lib/utils";
 import type { EventRecord } from "~/schema/event-record-schema";
 import { RecChngSchema, type RecChng } from "~/schema/rpc-sql-schema";
 
@@ -159,7 +161,10 @@ export function createOpenedEvent(eventId: () => number) {
       }
     });
 
-    subscribeSignal(client, ShvRI.fromPathMethodSignal(appConfig.eventApiPath(id), "queuedLateEntries", "queuedLateEntriesChng"), scheduleQueuedReload);
+    subscribeSignal(client, ShvRI.fromPathMethodSignal(appConfig.eventApiPath(id), "queuedLateEntries", "queuedLateEntriesChng"), (_path, _signal, param) => {
+      const args = queuedArgs();
+      if (args && queuedChngConcernsUser(Array.isArray(param) ? param.map(rpcMapToObject) : param, args)) scheduleQueuedReload();
+    });
 
     // qxeventd closes the event when its DB is replaced (and reopens it), on expiry or on request;
     // the data shown may be stale then, so the whole event state is reset and reloaded.
