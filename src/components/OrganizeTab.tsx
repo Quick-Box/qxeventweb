@@ -16,7 +16,6 @@ export default function OrganizeTab(props: {
   setActiveTab: (tab: string) => void;
   eventId: number;
   eventConfig: () => EventConfig;
-  reloadEventConfig: () => Promise<void>;
   eventRecord: () => EventRecord | undefined;
   workingStage: () => number | undefined;
   setWorkingStage: (stage: number) => void;
@@ -74,7 +73,6 @@ export default function OrganizeTab(props: {
           eventId={props.eventId}
           eventConfig={props.eventConfig}
           eventRecord={props.eventRecord}
-          reloadEventConfig={props.reloadEventConfig}
         />
       </TabsContent>
     </Tabs>

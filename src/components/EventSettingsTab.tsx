@@ -1,4 +1,4 @@
-import { createMemo, createSignal, For, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
 import { useQxEventApi } from "~/api/qxeventApi";
 import { Button } from "~/components/ui/button";
 import { DateTimeField } from "~/components/ui/date-time-field";
@@ -16,24 +16,36 @@ export default function EventSettingsTab(props: {
   eventId: number;
   eventConfig: () => EventConfig;
   eventRecord: () => EventRecord | undefined;
-  reloadEventConfig: () => Promise<void>;
 }) {
   const api = useQxEventApi();
   const { user } = useAuth();
   const { status } = useWsClient();
   const [edit, setEdit] = createSignal<SettingsEdit>({});
   const [saving, setSaving] = createSignal(false);
+  /** Everything is sent, waiting for the config with the saved values. */
+  const [confirming, setConfirming] = createSignal(false);
 
   const result = createMemo(() => applySettingsEdit(props.eventConfig(), edit()));
   const isOwner = () => isEventOwner(props.eventRecord(), user()?.email);
-  // In the other modes QuickEvent has the config or nobody can change it, qxeventd refuses to set it.
-  const isMaster = () => props.eventRecord()?.db_mode === "Master";
-  const disabled = () => !isOwner() || !isMaster() || saving() || status() !== "Connected";
+  const isReplica = () => props.eventRecord()?.db_mode === "Replica";
+  // qxeventd refuses to set the config in the other modes.
+  const isEditableMode = () => isReplica() || props.eventRecord()?.db_mode === "Master";
+  const disabled = () => !isOwner() || !isEditableMode() || saving() || status() !== "Connected";
   const canSave = () => !disabled() && result().changes.length > 0 && Object.keys(result().errors).length === 0;
   const stages = createMemo(() => Array.from({ length: props.eventConfig().stageCount }, (_, i) => i + 1));
 
   const fieldText = (field: SettingsField) => edit()[field] ?? settingsFieldText(props.eventConfig(), field);
   const setText = (field: SettingsField, value: string) => setEdit(prev => ({ ...prev, [field]: value }));
+
+  // The saved values come with the config reloaded on recchng, in Replica DB mode once QuickEvent confirms them.
+  // There is no timeout, the page can be reloaded if they never come.
+  createEffect(() => {
+    if (!confirming() || result().changes.length > 0) return;
+    setConfirming(false);
+    setSaving(false);
+    setEdit({});
+    showToast({ title: "Settings saved" });
+  });
 
   const save = async (e: SubmitEvent) => {
     e.preventDefault();
@@ -42,14 +54,10 @@ export default function EventSettingsTab(props: {
     setSaving(true);
     try {
       await api.saveEventConfig(props.eventId, changes);
-      // Before dropping the edits, the old values would be shown for a while otherwise.
-      await props.reloadEventConfig();
-      setEdit({});
-      showToast({ title: "Settings saved" });
+      setConfirming(true);
     } catch (error) {
       // The edits are kept, those already saved are not changes anymore once the config is reloaded by its recchng.
       showToast({ title: "Save settings error", description: errorMessage(error), variant: "destructive" });
-    } finally {
       setSaving(false);
     }
   };
@@ -92,10 +100,10 @@ export default function EventSettingsTab(props: {
 
   return (
     <form class="w-full space-y-6" onSubmit={save}>
-      <Show when={!isOwner() || !isMaster()}>
+      <Show when={!isOwner() || !isEditableMode()}>
         <div class="rounded-md border border-border p-3 text-sm text-muted-foreground">
           <Show when={isOwner()} fallback="Settings can be changed only by the event owner.">
-            Settings can be changed only in Master DB mode, the event is in {props.eventRecord()?.db_mode} mode.
+            Settings can be changed only in Master or Replica DB mode, the event is in {props.eventRecord()?.db_mode} mode.
           </Show>
         </div>
       </Show>
@@ -127,7 +135,7 @@ export default function EventSettingsTab(props: {
               Current stage
               <select
                 onChange={e => setText("currentStage", e.currentTarget.value)}
-                disabled={disabled()}
+                disabled={disabled() || isReplica()}
                 class="h-10 w-24 rounded-md border border-border bg-input px-3 py-2 text-sm font-normal disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {/* The stage chosen before the event lost it, shown with the error. */}
@@ -140,6 +148,9 @@ export default function EventSettingsTab(props: {
               </select>
             </label>
             <FieldError text={result().errors.currentStage} />
+            <Show when={isOwner() && isReplica()}>
+              <div class="mt-1 text-xs text-muted-foreground">Current stage can be changed only in QuickEvent in Replica DB mode.</div>
+            </Show>
           </div>
           <For each={stages()}>{stage => <StageStartField stage={stage} />}</For>
         </div>
@@ -147,7 +158,12 @@ export default function EventSettingsTab(props: {
 
       <Show when={isOwner()}>
         <div class="flex justify-end">
-          <Button type="submit" disabled={!canSave()}>{saving() ? "Saving..." : "Save"}</Button>
+          <Button type="submit" disabled={!canSave()}>
+            <Show when={saving()} fallback="Save">
+              <span class="size-4 animate-spin rounded-full border-2 border-current border-t-transparent" aria-hidden="true" />
+              Saving...
+            </Show>
+          </Button>
         </div>
       </Show>
     </form>

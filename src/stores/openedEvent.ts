@@ -183,7 +183,6 @@ export function createOpenedEvent(eventId: () => number) {
 
   return {
     eventConfig,
-    reloadEventConfig: reloadConfigTable,
     eventRecord,
     workingStage,
     setWorkingStage,

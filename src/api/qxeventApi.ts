@@ -137,7 +137,8 @@ export function useQxEventApi() {
       parseEventConfig(await query(eventId, CONFIG_QUERY)),
 
     /** Saves the changes one by one, so a part of them can be saved when it fails; saving them again is safe.
-     * qxeventd updates the event record with them. For the owner only, in Master DB mode. */
+     * qxeventd updates the event record with them. For the owner only, in Master and Replica DB mode,
+     * in the latter one they are saved in QuickEvent, without the current stage. */
     saveEventConfig: async (eventId: number, changes: SettingsChange[]): Promise<void> => {
       for (const { field, value } of changes) await call(`${config.eventApiPath(eventId)}/config/${field}`, "set", value);
     },
