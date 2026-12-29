@@ -9,12 +9,20 @@ export type StageConfig = {
 export class EventConfig {
   name?: string;
   place?: string;
+  country?: string;
+  director?: string;
+  mainReferee?: string;
   date?: Date;
   /** Local start time `HH:MM[:SS]` */
   time?: string;
   stageCount: number = 1;
   currentStage: number = 1;
   stages: StageConfig[] = [];
+}
+
+/** Only the owner can change the event config, organizers cannot. */
+export function isEventOwner(eventRecord: Pick<EventRecord, "owner"> | undefined, email: string | undefined): boolean {
+  return !!email && eventRecord?.owner === email;
 }
 
 /** Owner and members live in qxeventd's event record, not in the event's config table. */
@@ -29,7 +37,8 @@ export function unquote(value: string): string {
   return quoted ? value.slice(1, -1) : value;
 }
 
-function parseDate(value: TableCell | string | undefined): Date | undefined {
+/** Date of a config value, a text without a time zone is taken as local; undefined when it is missing or not valid. */
+export function parseDate(value: TableCell | string | undefined): Date | undefined {
   if (value instanceof Date) return isNaN(value.getTime()) ? undefined : value;
   if (value === undefined || value === null || value === "") return undefined;
   // A date-only `YYYY-MM-DD` is a local date, `new Date()` would take it as UTC midnight.
@@ -93,6 +102,9 @@ export function parseEventConfig(configTable: RpcValue): EventConfig {
   return {
     name: text("event.name"),
     place: text("event.place"),
+    country: text("event.country"),
+    director: text("event.director"),
+    mainReferee: text("event.mainReferee"),
     date: parseDate(values.get("event.date")),
     time: text("event.time"),
     stageCount,

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { RpcValue } from "libshv-js";
-import { eventDate, eventName, eventTime, isEventOrganizer, parseEventConfig, unquote } from "./eventConfig";
+import { eventDate, eventName, eventTime, isEventOrganizer, isEventOwner, parseEventConfig, unquote } from "./eventConfig";
 import type { EventRecord } from "~/schema/event-record-schema";
 
 /** Local `YYYY-MM-DD` of a date, time zone independent. */
@@ -99,6 +99,15 @@ describe("eventName / eventDate / eventTime", () => {
     expect(eventTime(config, eventRecord)).toBe("09:15");
     expect(eventName(config, eventRecord)).toBe("Config name");
     expect(localDate(eventDate(config, eventRecord))).toBe("2026-06-01");
+  });
+});
+
+describe("isEventOwner", () => {
+  it("accepts the owner only", () => {
+    expect(isEventOwner(eventRecord, "owner@example.com")).toBe(true);
+    expect(isEventOwner(eventRecord, "org@example.com")).toBe(false);
+    expect(isEventOwner(eventRecord, undefined)).toBe(false);
+    expect(isEventOwner(undefined, undefined)).toBe(false);
   });
 });
 

@@ -9,6 +9,7 @@ interface DateTimeFieldProps {
   time: string | undefined
   onDateChange: (date: string | undefined) => void
   onTimeChange: (time: string | undefined) => void
+  disabled?: boolean
   class?: string
 }
 
@@ -30,12 +31,16 @@ const DateTimeField: Component<DateTimeFieldProps> = (props) => {
       <div class="flex gap-2">
         <input
           type="date"
+          aria-label={`${props.label} date`}
+          disabled={props.disabled}
           value={props.date ?? ""}
           onChange={(e) => props.onDateChange(e.currentTarget.value || undefined)}
-          class={cn(inputClass, "flex-1")}
+          class={cn(inputClass, "min-w-0 flex-1")}
         />
         <input
           type="time"
+          aria-label={`${props.label} time`}
+          disabled={props.disabled}
           step="1"
           value={props.time ?? ""}
           onChange={(e) => props.onTimeChange(normalizeTime(e.currentTarget.value))}

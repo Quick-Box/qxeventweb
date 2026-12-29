@@ -7,6 +7,7 @@ import { callRpcMethod } from "~/lib/rpc";
 import { createSqlTable } from "~/lib/SqlTable";
 import { makeMapRecursive, rpcMapToObject } from "~/lib/utils";
 import { parseEventConfig, type EventConfig } from "~/lib/eventConfig";
+import type { SettingsChange } from "~/lib/eventSettings";
 import { parseClassDefs, parseClassOverviews, parseCourseCodes, parseCourseControls, type ClassDef, type ClassOverview, type CourseControl } from "~/lib/classDef";
 import { optionalNumber, parseClassResultRows, parseResultRows, rankResults, type ResultRow } from "~/lib/results";
 import { deleteCompetitorRpcParams, insertCompetitorRpcParams, insertCompetitorRunsRpcParams, saveCompetitorRunsRpcParams, swapStartsRpcParams, updateRunRpcParams, type RunChange } from "~/lib/runEdit";
@@ -134,6 +135,12 @@ export function useQxEventApi() {
 
     readEventConfig: async (eventId: number): Promise<EventConfig> =>
       parseEventConfig(await query(eventId, CONFIG_QUERY)),
+
+    /** Saves the changes one by one, so a part of them can be saved when it fails; saving them again is safe.
+     * qxeventd updates the event record with them. For the owner only, in Master DB mode. */
+    saveEventConfig: async (eventId: number, changes: SettingsChange[]): Promise<void> => {
+      for (const { field, value } of changes) await call(`${config.eventApiPath(eventId)}/config/${field}`, "set", value);
+    },
 
     listClasses: async (eventId: number, stage: number): Promise<ClassDef[]> =>
       parseClassDefs(await query(eventId, classesQuery(stage))),

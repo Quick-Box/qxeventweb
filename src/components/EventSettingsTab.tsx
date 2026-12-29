@@ -1,0 +1,148 @@
+import { createMemo, createSignal, For, Show } from "solid-js";
+import { useQxEventApi } from "~/api/qxeventApi";
+import { Button } from "~/components/ui/button";
+import { DateTimeField } from "~/components/ui/date-time-field";
+import { TextField, TextFieldErrorMessage, TextFieldInput, TextFieldLabel } from "~/components/ui/text-field";
+import { showToast } from "~/components/ui/toast";
+import { useWsClient } from "~/context/WsClient";
+import type { EventConfig } from "~/lib/eventConfig";
+import { applySettingsEdit, joinDateTime, settingsFieldText, splitDateTime, stageStartField, type SettingsEdit, type SettingsField } from "~/lib/eventSettings";
+import { errorMessage } from "~/lib/reactive";
+import type { EventRecord } from "~/schema/event-record-schema";
+
+/** Event config edited by the event owner. The fields not edited follow the live changes of the config. */
+export default function EventSettingsTab(props: {
+  eventId: number;
+  eventConfig: () => EventConfig;
+  eventRecord: () => EventRecord | undefined;
+  reloadEventConfig: () => Promise<void>;
+}) {
+  const api = useQxEventApi();
+  const { status } = useWsClient();
+  const [edit, setEdit] = createSignal<SettingsEdit>({});
+  const [saving, setSaving] = createSignal(false);
+
+  const result = createMemo(() => applySettingsEdit(props.eventConfig(), edit()));
+  // In the other modes QuickEvent has the config or nobody can change it, qxeventd refuses to set it.
+  const isMaster = () => props.eventRecord()?.db_mode === "Master";
+  const disabled = () => !isMaster() || saving() || status() !== "Connected";
+  const canSave = () => !disabled() && result().changes.length > 0 && Object.keys(result().errors).length === 0;
+  const stages = createMemo(() => Array.from({ length: props.eventConfig().stageCount }, (_, i) => i + 1));
+
+  const fieldText = (field: SettingsField) => edit()[field] ?? settingsFieldText(props.eventConfig(), field);
+  const setText = (field: SettingsField, value: string) => setEdit(prev => ({ ...prev, [field]: value }));
+
+  const save = async (e: SubmitEvent) => {
+    e.preventDefault();
+    if (!canSave()) return;
+    const { changes } = result();
+    setSaving(true);
+    try {
+      await api.saveEventConfig(props.eventId, changes);
+      // Before dropping the edits, the old values would be shown for a while otherwise.
+      await props.reloadEventConfig();
+      setEdit({});
+      showToast({ title: "Settings saved" });
+    } catch (error) {
+      // The edits are kept, those already saved are not changes anymore once the config is reloaded by its recchng.
+      showToast({ title: "Save settings error", description: errorMessage(error), variant: "destructive" });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const Field = (p: { field: SettingsField; label: string }) => (
+    <TextField
+      class="min-w-0"
+      value={fieldText(p.field)}
+      onChange={(value: string) => setText(p.field, value)}
+      disabled={disabled()}
+      validationState={result().errors[p.field] ? "invalid" : "valid"}
+    >
+      <TextFieldLabel>{p.label}</TextFieldLabel>
+      <TextFieldInput type="text" autocomplete="off" />
+      <TextFieldErrorMessage>{result().errors[p.field]}</TextFieldErrorMessage>
+    </TextField>
+  );
+
+  const FieldError = (p: { text: string | undefined }) => (
+    <Show when={p.text}><div class="mt-1 text-xs text-destructive">{p.text}</div></Show>
+  );
+
+  const StageStartField = (p: { stage: number }) => {
+    const field = () => stageStartField(p.stage);
+    const value = () => splitDateTime(fieldText(field()));
+    return (
+      <div class="min-w-0">
+        <DateTimeField
+          label={`Stage ${p.stage} start`}
+          date={value().date}
+          time={value().time}
+          onDateChange={date => setText(field(), joinDateTime(date, value().time))}
+          onTimeChange={time => setText(field(), joinDateTime(value().date, time))}
+          disabled={disabled()}
+        />
+        <FieldError text={result().errors[field()]} />
+      </div>
+    );
+  };
+
+  return (
+    <form class="w-full space-y-6" onSubmit={save}>
+      <Show when={!isMaster()}>
+        <div class="rounded-md border border-border p-3 text-sm text-muted-foreground">
+          Settings can be changed only in Master DB mode, the event is in {props.eventRecord()?.db_mode} mode.
+        </div>
+      </Show>
+
+      <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <Field field="name" label="Name *" />
+        <Field field="place" label="Place" />
+        <Field field="country" label="Country" />
+        <div class="min-w-0">
+          <DateTimeField
+            label="Date"
+            date={fieldText("date") || undefined}
+            time={fieldText("time") || undefined}
+            onDateChange={date => setText("date", date ?? "")}
+            onTimeChange={time => setText("time", time ?? "")}
+            disabled={disabled()}
+          />
+          <FieldError text={result().errors.date ?? result().errors.time} />
+        </div>
+        <Field field="director" label="Director" />
+        <Field field="mainReferee" label="Main referee" />
+      </div>
+
+      <div class="space-y-4">
+        <h3 class="text-lg font-medium">Stages</h3>
+        <div class="grid max-w-md grid-cols-1 gap-4">
+          <div class="min-w-0">
+            <label class="flex flex-col gap-1 text-sm font-medium leading-none">
+              Current stage
+              <select
+                onChange={e => setText("currentStage", e.currentTarget.value)}
+                disabled={disabled()}
+                class="h-10 w-24 rounded-md border border-border bg-input px-3 py-2 text-sm font-normal disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {/* The stage chosen before the event lost it, shown with the error. */}
+                <Show when={Number(fieldText("currentStage")) > stages().length}>
+                  <option value={fieldText("currentStage")} selected>{fieldText("currentStage")}</option>
+                </Show>
+                <For each={stages()}>
+                  {stage => <option value={stage} selected={fieldText("currentStage") === String(stage)}>{stage}</option>}
+                </For>
+              </select>
+            </label>
+            <FieldError text={result().errors.currentStage} />
+          </div>
+          <For each={stages()}>{stage => <StageStartField stage={stage} />}</For>
+        </div>
+      </div>
+
+      <div class="flex justify-end">
+        <Button type="submit" disabled={!canSave()}>{saving() ? "Saving..." : "Save"}</Button>
+      </div>
+    </form>
+  );
+}

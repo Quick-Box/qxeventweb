@@ -19,7 +19,7 @@ const OpenedEvent = (props: EventProps) => {
 
   // Derived from the route param, so navigating to another event reloads instead of keeping the old one.
   const eventId = () => parseInt(props.event_id_str);
-  const { eventConfig, eventRecord, workingStage, setWorkingStage, loading, error, queuedLateEntries, reloadQueuedLateEntries, onRecchng } = createOpenedEvent(eventId);
+  const { eventConfig, reloadEventConfig, eventRecord, workingStage, setWorkingStage, loading, error, queuedLateEntries, reloadQueuedLateEntries, onRecchng } = createOpenedEvent(eventId);
   const [activeTab, setActiveTab] = createSignal("start");
   // Kept here, so the choice survives switching the main tabs.
   const [organizeTab, setOrganizeTab] = createSignal("runs");
@@ -106,6 +106,7 @@ const OpenedEvent = (props: EventProps) => {
                 setActiveTab={setOrganizeTab}
                 eventId={eventId()}
                 eventConfig={() => eventConfig}
+                reloadEventConfig={reloadEventConfig}
                 eventRecord={eventRecord}
                 workingStage={workingStage}
                 setWorkingStage={setWorkingStage}
