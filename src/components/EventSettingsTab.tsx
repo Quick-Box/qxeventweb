@@ -4,13 +4,14 @@ import { Button } from "~/components/ui/button";
 import { DateTimeField } from "~/components/ui/date-time-field";
 import { TextField, TextFieldErrorMessage, TextFieldInput, TextFieldLabel } from "~/components/ui/text-field";
 import { showToast } from "~/components/ui/toast";
+import { useAuth } from "~/context/AuthContext";
 import { useWsClient } from "~/context/WsClient";
-import type { EventConfig } from "~/lib/eventConfig";
+import { isEventOwner, type EventConfig } from "~/lib/eventConfig";
 import { applySettingsEdit, joinDateTime, settingsFieldText, splitDateTime, stageStartField, type SettingsEdit, type SettingsField } from "~/lib/eventSettings";
 import { errorMessage } from "~/lib/reactive";
 import type { EventRecord } from "~/schema/event-record-schema";
 
-/** Event config edited by the event owner. The fields not edited follow the live changes of the config. */
+/** Event config edited by the event owner, read only for the organizers. The fields not edited follow the live changes of the config. */
 export default function EventSettingsTab(props: {
   eventId: number;
   eventConfig: () => EventConfig;
@@ -18,14 +19,16 @@ export default function EventSettingsTab(props: {
   reloadEventConfig: () => Promise<void>;
 }) {
   const api = useQxEventApi();
+  const { user } = useAuth();
   const { status } = useWsClient();
   const [edit, setEdit] = createSignal<SettingsEdit>({});
   const [saving, setSaving] = createSignal(false);
 
   const result = createMemo(() => applySettingsEdit(props.eventConfig(), edit()));
+  const isOwner = () => isEventOwner(props.eventRecord(), user()?.email);
   // In the other modes QuickEvent has the config or nobody can change it, qxeventd refuses to set it.
   const isMaster = () => props.eventRecord()?.db_mode === "Master";
-  const disabled = () => !isMaster() || saving() || status() !== "Connected";
+  const disabled = () => !isOwner() || !isMaster() || saving() || status() !== "Connected";
   const canSave = () => !disabled() && result().changes.length > 0 && Object.keys(result().errors).length === 0;
   const stages = createMemo(() => Array.from({ length: props.eventConfig().stageCount }, (_, i) => i + 1));
 
@@ -89,9 +92,11 @@ export default function EventSettingsTab(props: {
 
   return (
     <form class="w-full space-y-6" onSubmit={save}>
-      <Show when={!isMaster()}>
+      <Show when={!isOwner() || !isMaster()}>
         <div class="rounded-md border border-border p-3 text-sm text-muted-foreground">
-          Settings can be changed only in Master DB mode, the event is in {props.eventRecord()?.db_mode} mode.
+          <Show when={isOwner()} fallback="Settings can be changed only by the event owner.">
+            Settings can be changed only in Master DB mode, the event is in {props.eventRecord()?.db_mode} mode.
+          </Show>
         </div>
       </Show>
 
@@ -140,9 +145,11 @@ export default function EventSettingsTab(props: {
         </div>
       </div>
 
-      <div class="flex justify-end">
-        <Button type="submit" disabled={!canSave()}>{saving() ? "Saving..." : "Save"}</Button>
-      </div>
+      <Show when={isOwner()}>
+        <div class="flex justify-end">
+          <Button type="submit" disabled={!canSave()}>{saving() ? "Saving..." : "Save"}</Button>
+        </div>
+      </Show>
     </form>
   );
 }
