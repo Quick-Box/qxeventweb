@@ -20,6 +20,7 @@ import { useAuth } from "~/context/AuthContext";
 import { freeStartSlots, type ClassDef } from "~/lib/classDef";
 import { errorMessage } from "~/lib/reactive";
 import {
+  formatStartTime,
   canEditLateEntry,
   effectiveStartTime,
   lateEntryKind,
@@ -39,15 +40,6 @@ function formatDateTime(value: LateEntryDialogDateValue): string {
   if (value === undefined) return "—";
   const date = value instanceof Date ? value : new Date(value);
   return Number.isNaN(date.getTime()) ? value.toString() : date.toLocaleString();
-}
-
-function formatStartTimeInput(msec: number | undefined, stageStart: Date | undefined): string {
-  if (msec === undefined || !stageStart) return "";
-  const date = new Date(stageStart.getTime() + msec);
-  const hh = date.getHours().toString().padStart(2, "0");
-  const mm = date.getMinutes().toString().padStart(2, "0");
-  const ss = date.getSeconds().toString().padStart(2, "0");
-  return `${hh}:${mm}:${ss}`;
 }
 
 /** Row being edited in the late entry dialog, `edit` holds the changed fields. */
@@ -313,7 +305,7 @@ function LateEntryDialog(props: { controller: LateEntryDialogController }) {
               <option value="" selected={c.formField("starttimems") === undefined}>—</option>
               {c.possibleStartTimes().map((starttimems) => (
                 <option value={starttimems.toString()} selected={c.formField("starttimems") === starttimems}>
-                  {formatStartTimeInput(starttimems, c.stageStart())}
+                  {formatStartTime(starttimems, c.stageStart())}
                 </option>
               ))}
             </select>
