@@ -108,28 +108,27 @@ export default function EventSettingsTab(props: {
         </div>
       </Show>
 
-      <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <Field field="name" label="Name *" />
-        <Field field="place" label="Place" />
-        <Field field="country" label="Country" />
-        <div class="min-w-0">
-          <DateTimeField
-            label="Date"
-            date={fieldText("date") || undefined}
-            time={fieldText("time") || undefined}
-            onDateChange={date => setText("date", date ?? "")}
-            onTimeChange={time => setText("time", time ?? "")}
-            disabled={disabled()}
-          />
-          <FieldError text={result().errors.date ?? result().errors.time} />
+      <div class="grid grid-cols-1 gap-x-8 gap-y-4 md:grid-cols-2">
+        <div class="min-w-0 space-y-4">
+          <Field field="name" label="Name *" />
+          <Field field="place" label="Place" />
+          <Field field="country" label="Country" />
+          <div class="min-w-0">
+            <DateTimeField
+              label="Date"
+              date={fieldText("date") || undefined}
+              time={fieldText("time") || undefined}
+              onDateChange={date => setText("date", date ?? "")}
+              onTimeChange={time => setText("time", time ?? "")}
+              disabled={disabled()}
+            />
+            <FieldError text={result().errors.date ?? result().errors.time} />
+          </div>
+          <Field field="director" label="Director" />
+          <Field field="mainReferee" label="Main referee" />
         </div>
-        <Field field="director" label="Director" />
-        <Field field="mainReferee" label="Main referee" />
-      </div>
 
-      <div class="space-y-4">
-        <h3 class="text-lg font-medium">Stages</h3>
-        <div class="grid max-w-md grid-cols-1 gap-4">
+        <div class="min-w-0 space-y-4">
           <div class="min-w-0">
             <label class="flex flex-col gap-1 text-sm font-medium leading-none">
               Current stage
