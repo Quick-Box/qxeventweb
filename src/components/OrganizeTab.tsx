@@ -41,6 +41,7 @@ export default function OrganizeTab(props: {
         <ClassesTab
           eventId={props.eventId}
           eventConfig={props.eventConfig}
+          eventRecord={props.eventRecord}
           workingStage={props.workingStage}
           setWorkingStage={props.setWorkingStage}
         />

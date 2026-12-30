@@ -9,6 +9,7 @@ import { makeMapRecursive, rpcMapToObject } from "~/lib/utils";
 import { parseEventConfig, type EventConfig } from "~/lib/eventConfig";
 import type { SettingsChange } from "~/lib/eventSettings";
 import { parseClassDefs, parseClassOverviews, parseCourseCodes, parseCourseControls, type ClassDef, type ClassOverview, type CourseControl } from "~/lib/classDef";
+import { ImportCoursesResultSchema, type ImportCoursesResult } from "~/lib/courseImport";
 import { optionalNumber, parseClassResultRows, parseResultRows, rankResults, type ResultRow } from "~/lib/results";
 import { deleteCompetitorRpcParams, insertCompetitorRpcParams, insertCompetitorRunsRpcParams, saveCompetitorRunsRpcParams, swapStartsRpcParams, updateRunRpcParams, type RunChange } from "~/lib/runEdit";
 import { parsePunchRows, type PunchRow } from "~/lib/punch";
@@ -153,6 +154,10 @@ export function useQxEventApi() {
     /** Course codes with their radio flags in their order, see `courseCodesQuery`. */
     listCourseCodes: async (eventId: number, courseId: number): Promise<CourseControl[]> =>
       parseCourseControls(await query(eventId, courseCodesQuery(courseId))),
+
+    /** Replaces the courses of the stage with those of the IOF XML 3.0 `CourseData`. For organizers only, in Master DB mode. */
+    importCourses: async (eventId: number, stage: number, iofXml: string): Promise<ImportCoursesResult> =>
+      parse(ImportCoursesResultSchema, rpcMapToObject(await call(config.eventApiPath(eventId), "importCoursesOcadIofXml3", makeMapRecursive({ stage_id: stage, iof_xml: iofXml })))),
 
     /** Codes marked as radio without the finish ones, in ascending order. */
     listRadioCodes: async (eventId: number): Promise<number[]> =>
