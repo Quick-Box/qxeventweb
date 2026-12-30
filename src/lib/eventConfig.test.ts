@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { RpcValue } from "libshv-js";
-import { eventDate, eventName, eventTime, isEventOrganizer, isEventOwner, parseEventConfig, unquote } from "./eventConfig";
+import { eventDate, eventName, eventTime, isEventOrganizer, isEventOwner, isEventSpeaker, parseEventConfig, unquote } from "./eventConfig";
 import type { EventRecord } from "~/schema/event-record-schema";
 
 /** Local `YYYY-MM-DD` of a date, time zone independent. */
@@ -16,7 +16,7 @@ const eventRecord: EventRecord = {
   stage_count: 1,
   owner: "owner@example.com",
   db_mode: "Master",
-  config: { members: { "org@example.com": "Organizer", "user@example.com": "Member" } },
+  config: { members: { "org@example.com": "Organizer", "speaker@example.com": "Speaker", "banned@example.com": "Banned", "user@example.com": "Member" } },
 };
 
 // Mirrors QuickEvent's config table: id, cname, cvalue, ctype.
@@ -115,6 +115,7 @@ describe("isEventOrganizer", () => {
   it("accepts the owner and organizer members only", () => {
     expect(isEventOrganizer(eventRecord, "owner@example.com")).toBe(true);
     expect(isEventOrganizer(eventRecord, "org@example.com")).toBe(true);
+    expect(isEventOrganizer(eventRecord, "speaker@example.com")).toBe(false);
     expect(isEventOrganizer(eventRecord, "user@example.com")).toBe(false);
     expect(isEventOrganizer(eventRecord, undefined)).toBe(false);
   });
@@ -122,5 +123,17 @@ describe("isEventOrganizer", () => {
   it("rejects everyone while the event record is not loaded or has no members", () => {
     expect(isEventOrganizer(undefined, "owner@example.com")).toBe(false);
     expect(isEventOrganizer({ owner: "owner@example.com" }, "org@example.com")).toBe(false);
+  });
+});
+
+describe("isEventSpeaker", () => {
+  it("accepts speakers and the higher roles only", () => {
+    expect(isEventSpeaker(eventRecord, "owner@example.com")).toBe(true);
+    expect(isEventSpeaker(eventRecord, "org@example.com")).toBe(true);
+    expect(isEventSpeaker(eventRecord, "speaker@example.com")).toBe(true);
+    expect(isEventSpeaker(eventRecord, "banned@example.com")).toBe(false);
+    expect(isEventSpeaker(eventRecord, "user@example.com")).toBe(false);
+    expect(isEventSpeaker(eventRecord, undefined)).toBe(false);
+    expect(isEventSpeaker(undefined, "speaker@example.com")).toBe(false);
   });
 });

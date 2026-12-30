@@ -1,6 +1,7 @@
-import { Show, createMemo, createSignal } from "solid-js";
+import { Show, createEffect, createMemo, createSignal, on } from "solid-js";
 import { useAuth } from "~/context/AuthContext";
-import { eventName, eventPlace, isEventOrganizer } from "~/lib/eventConfig";
+import { eventName, eventPlace, isEventOrganizer, isEventSpeaker } from "~/lib/eventConfig";
+import type { ClassDef } from "~/lib/classDef";
 import { createOpenedEvent } from "~/stores/openedEvent";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "~/components/ui/tabs";
 import { StageControl } from "~/components/StageControl";
@@ -8,6 +9,7 @@ import EventInfoTab from "~/components/EventInfoTab";
 import StartTab from "~/components/StartTab";
 import ResultsTab from "~/components/ResultsTab";
 import LateEntriesTab from "~/components/LateEntriesTab";
+import RadioTab from "~/components/RadioTab";
 import OrganizeTab from "~/components/OrganizeTab";
 
 interface EventProps {
@@ -21,12 +23,24 @@ const OpenedEvent = (props: EventProps) => {
   const eventId = () => parseInt(props.event_id_str);
   const { eventConfig, eventRecord, workingStage, setWorkingStage, loading, error, queuedLateEntries, reloadQueuedLateEntries, onRecchng } = createOpenedEvent(eventId);
   const [activeTab, setActiveTab] = createSignal("start");
-  // Kept here, so the choice survives switching the main tabs.
+  // Kept here, so the choices survive switching the main tabs.
   const [organizeTab, setOrganizeTab] = createSignal("runs");
+  const [radioCode, setRadioCode] = createSignal<number | undefined>(undefined);
+  const [radioClass, setRadioClass] = createSignal<ClassDef | undefined>(undefined);
+  // The station and class belong to the event DB, they must not be kept for another one.
+  createEffect(on(loading, isLoading => {
+    if (!isLoading) return;
+    setRadioCode(undefined);
+    setRadioClass(undefined);
+  }));
 
   const isOrganizer = createMemo(() => isEventOrganizer(eventRecord(), user()?.email));
-  // The Organize tab disappears when the user signs out or loses the organizer role, even while it is open.
-  const shownTab = () => activeTab() === "organize" && !isOrganizer() ? "start" : activeTab();
+  const isSpeaker = createMemo(() => isEventSpeaker(eventRecord(), user()?.email));
+  // The Radio and Organize tabs disappear when the user signs out or loses the role, even while they are open.
+  const shownTab = () => {
+    const tab = activeTab();
+    return tab === "radio" && !isSpeaker() || tab === "organize" && !isOrganizer() ? "start" : tab;
+  };
 
   return (
     <div class="flex w-full flex-col items-center justify-center p-4">
@@ -57,6 +71,9 @@ const OpenedEvent = (props: EventProps) => {
               <TabsTrigger value="results">Results</TabsTrigger>
               <TabsTrigger value="event-info">Event</TabsTrigger>
               <TabsTrigger value="late_entries" disabled={!user()}>Late entries</TabsTrigger>
+              <Show when={isSpeaker()}>
+                <TabsTrigger value="radio">Radio</TabsTrigger>
+              </Show>
               <Show when={isOrganizer()}>
                 <TabsTrigger value="organize">Organize</TabsTrigger>
               </Show>
@@ -96,6 +113,20 @@ const OpenedEvent = (props: EventProps) => {
                 eventConfig={() => eventConfig}
                 eventRecord={eventRecord}
                 stage={() => eventConfig.currentStage}
+                onRecchng={onRecchng}
+              />
+            </TabsContent>
+
+            <TabsContent value="radio" class="space-y-4">
+              <RadioTab
+                eventId={eventId()}
+                eventConfig={() => eventConfig}
+                workingStage={workingStage}
+                setWorkingStage={setWorkingStage}
+                code={radioCode()}
+                setCode={setRadioCode}
+                classDef={radioClass()}
+                setClassDef={setRadioClass}
                 onRecchng={onRecchng}
               />
             </TabsContent>

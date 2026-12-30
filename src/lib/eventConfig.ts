@@ -31,6 +31,12 @@ export function isEventOrganizer(eventRecord: Pick<EventRecord, "owner" | "confi
   return eventRecord.owner === email || eventRecord.config?.members[email] === "Organizer";
 }
 
+/** Speakers and the higher roles, i.e. organizers and the owner. */
+export function isEventSpeaker(eventRecord: Pick<EventRecord, "owner" | "config"> | undefined, email: string | undefined): boolean {
+  if (!eventRecord || !email) return false;
+  return isEventOrganizer(eventRecord, email) || eventRecord.config?.members[email] === "Speaker";
+}
+
 /** Strips one pair of matching surrounding quotes, e.g. `"Spring Cup"` -> `Spring Cup`; inner quotes are kept. */
 export function unquote(value: string): string {
   const quoted = value.length >= 2 && (value[0] === '"' || value[0] === "'") && value.at(-1) === value[0];
