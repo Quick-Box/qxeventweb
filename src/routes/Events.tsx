@@ -31,14 +31,14 @@ import { errorMessage } from "~/lib/reactive";
 import { createEventList } from "~/stores/eventList";
 import type { EventDbMode, EventRecord, EventTableRecord } from "~/schema/event-record-schema";
 
-const MEMBER_ROLES = ["Organizer", "Banned"] as const;
+const MEMBER_ROLES = ["Speaker", "Organizer", "Banned"] as const;
 type MemberRole = typeof MEMBER_ROLES[number];
 
 /** ID of a record not created yet, qxeventd assigns positive ones. */
 const NEW_EVENT_ID = 0;
 
 function normalizeMemberRole(role: string): MemberRole {
-  return role === "Banned" ? "Banned" : "Organizer";
+  return MEMBER_ROLES.find(known => known === role) ?? "Organizer";
 }
 
 /** Event start as stored, local `YYYY-MM-DD HH:MM`. */
@@ -481,6 +481,7 @@ function EventsTable() {
                         aria-label="Role"
                         class="min-w-0 rounded-md border border-border bg-input px-3 py-2 text-sm"
                       >
+                        <option value="Speaker">Speaker</option>
                         <option value="Organizer">Organizer</option>
                         <option value="Banned">Banned</option>
                       </select>
