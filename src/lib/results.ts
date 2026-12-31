@@ -151,6 +151,11 @@ export function rankResults(rows: ResultRow[]): ResultRow[] {
 function patchRun<T extends ResultRow>(row: T, record: RecChngRecord, stageId: number | undefined): T | undefined {
   if (!record) return row;
   if ("stageid" in record && num(record.stageid) !== stageId) return undefined;
+  return patchRunResult(row, record);
+}
+
+/** Applies the changed start, time and flags of a run. */
+export function patchRunResult<T extends Omit<ResultRow, "order">>(row: T, record: NonNullable<RecChngRecord>): T {
   const patched = { ...row };
   if ("timems" in record) patched.timems = num(record.timems) ?? 0;
   if ("starttimems" in record) patched.starttimems = num(record.starttimems);
@@ -160,7 +165,7 @@ function patchRun<T extends ResultRow>(row: T, record: RecChngRecord, stageId: n
   return patched;
 }
 
-function patchCompetitor<T extends ResultRow>(row: T, record: RecChngRecord): T {
+export function patchCompetitor<T extends Omit<ResultRow, "order">>(row: T, record: RecChngRecord): T {
   if (!record) return row;
   const patched = { ...row };
   if ("firstname" in record) patched.firstname = str(record.firstname);

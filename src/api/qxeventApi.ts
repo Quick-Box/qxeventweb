@@ -216,9 +216,9 @@ export function useQxEventApi() {
     listRunCourseCodes: async (eventId: number, runId: number): Promise<number[]> =>
       parseCourseCodes(await query(eventId, runCourseCodesQuery(runId))),
 
-    /** Last cards read out in the stage, newest first, see `recentCardsQuery`. */
-    listRecentCards: async (eventId: number, stage: number): Promise<CardRow[]> =>
-      parseCardRows(await query(eventId, recentCardsQuery(stage))),
+    /** Last cards read out in the stage, newest first; only those of `cardIds` when set, see `recentCardsQuery`. */
+    listRecentCards: async (eventId: number, stage: number, cardIds?: number[]): Promise<CardRow[]> =>
+      parseCardRows(await query(eventId, recentCardsQuery(stage, cardIds))),
 
     /** The card by its ID, undefined when it doesn't exist. */
     getCard: async (eventId: number, cardId: number): Promise<ReadCard | undefined> =>

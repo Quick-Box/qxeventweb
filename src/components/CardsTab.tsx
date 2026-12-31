@@ -6,23 +6,19 @@ import { StageSelect } from "~/components/StageSelect";
 import { HamburgerMenu } from "~/components/ui/hamburger-menu";
 import { Table, type TableColumn } from "~/components/ui/table";
 import { useWsClient } from "~/context/WsClient";
-import { cardReadout, type CardRow } from "~/lib/card";
+import { applyRecChngToCards, cardReadout, type CardRow } from "~/lib/card";
 import type { Listen } from "~/lib/emitter";
 import type { EventConfig } from "~/lib/eventConfig";
-import { createLiveRows, createThrottled } from "~/lib/reactive";
-import { normalizedRecChngRecord } from "~/lib/recChng";
-import { formatResultTime, isFinished, RUN_FLAGS, runStatus } from "~/lib/results";
+import { createDebounced, createLiveRows, createThrottled } from "~/lib/reactive";
+import { formatResultTime, isFinished, runStatus } from "~/lib/results";
 import { compareOptional, fullName } from "~/lib/runnerEntry";
-import { SqlOperation, type RecChng } from "~/schema/rpc-sql-schema";
+import type { RecChng } from "~/schema/rpc-sql-schema";
 
-// Cards may be read in bursts, the table is reloaded at most once per this time.
+// Most changes are applied to the rows, the other ones reload the table at most once per this time.
 const RELOAD_INTERVAL_MS = 1000;
 
-/** Tables the shown cards are read from, except runs, see `RUN_COLUMNS`. */
-const CARD_TABLES = ["cards", "competitors", "classes"];
-
-/** Shown columns of runs, changes of the other ones don't matter. */
-const RUN_COLUMNS = ["competitorid", "starttimems", "timems", ...RUN_FLAGS];
+// The run is updated by separate changes right after its card is read, so loading it waits for them.
+const RUN_LOAD_DELAY_MS = 500;
 
 /** Cards read out in the working stage, the last read first. */
 export default function CardsTab(props: {
@@ -46,15 +42,32 @@ export default function CardsTab(props: {
   // The rows stay shown during a reload, so those of another stage or event have to be dropped.
   createEffect(on(() => [props.eventId, props.workingStage()], () => cards.setRows([]), { defer: true }));
 
-  const isShownRunChange = (recchng: RecChng) => {
-    if (recchng.table.toLowerCase() !== "runs" || recchng.op !== SqlOperation.Update) return false;
-    const record = normalizedRecChngRecord(recchng) ?? {};
-    return RUN_COLUMNS.some(column => column in record);
-  };
-
   const scheduleReload = createThrottled(cards.reload, RELOAD_INTERVAL_MS);
+
+  const scheduleRunsLoad = createDebounced(async () => {
+    const eventId = props.eventId;
+    const stage = props.workingStage();
+    const ids = cards.rows().filter(row => row.runMissing).map(row => row.id);
+    if (stage === undefined || ids.length === 0) return;
+    try {
+      const loaded = new Map((await api.listRecentCards(eventId, stage, ids)).map(row => [row.id, row]));
+      // The IDs are unique in the event only.
+      if (eventId === props.eventId) cards.setRows(rows => rows.map(row => loaded.get(row.id) ?? row));
+    } catch (error) {
+      console.error("Load runs of cards failed:", error);
+      scheduleReload();
+    }
+  }, RUN_LOAD_DELAY_MS);
+
   props.onRecchng(recchng => {
-    if (CARD_TABLES.includes(recchng.table.toLowerCase()) || isShownRunChange(recchng)) scheduleReload();
+    const stage = props.workingStage();
+    if (stage === undefined) return;
+    const { rows, reload } = applyRecChngToCards(cards.rows(), recchng, stage);
+    const changed = rows !== cards.rows();
+    cards.setRows(rows);
+    // The rows being loaded may be older than the change and they would overwrite it.
+    if (reload || changed && cards.loading()) scheduleReload();
+    else if (changed && rows.some(row => row.runMissing)) scheduleRunsLoad();
   });
 
   const stageStart = () => {
@@ -97,12 +110,13 @@ export default function CardsTab(props: {
     {
       key: "runner",
       header: "Name",
-      // A card without a run has the reason there instead.
+      // A card without a run has the reason there instead. QuickEvent keeps it when the run is assigned by hand,
+      // so it is not highlighted then.
       cell: row => (
         <>
           {runner(row)}
           <Show when={row.error}>
-            <span class={`text-error text-xs ${row.run ? "ml-2" : ""}`}>{row.error}</span>
+            <span class={`text-xs ${row.run ? "ml-2" : ""} ${row.run || row.runMissing ? "text-muted-foreground" : "text-error"}`}>{row.error}</span>
           </Show>
         </>
       ),

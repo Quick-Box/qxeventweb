@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { cardReadout, formatDayTime, formatInterval, matchCourse, parseCardRows, parsePunches, siInterval, type ReadCard } from "./card";
+import { SqlOperation, type RecChng } from "~/schema/rpc-sql-schema";
+import { applyRecChngToCards, cardReadout, formatDayTime, formatInterval, matchCourse, parseCardRows, parsePunches, RECENT_CARDS_LIMIT, siInterval, type CardRow, type ReadCard } from "./card";
 
 describe("parsePunches", () => {
   it("parses the QuickEvent punches JSON", () => {
@@ -40,6 +41,75 @@ describe("parseCardRows", () => {
     expect(unassigned).toEqual({
       id: 1, siid: 888, checktime: undefined, starttime: undefined, finishtime: 36200, error: "Cannot find run", className: "", run: undefined,
     });
+  });
+});
+
+describe("applyRecChngToCards", () => {
+  const { Insert, Update, Delete } = SqlOperation;
+  const card = (id: number): CardRow => ({
+    id, siid: 700 + id, error: "", className: "H21", run: { id: 10 + id, timems: 0, competitor_id: 110 + id, lastname: "Novák" },
+  });
+  const rows = [card(3), card(2)];
+  const apply = (table: string, op: SqlOperation, id: number, record?: RecChng["record"], from = rows) =>
+    applyRecChngToCards(from, { table, op, id, record }, 1);
+
+  it("adds a new card on the top, its run is to be loaded", () => {
+    const change = apply("cards", Insert, 4, { siId: 704, stageId: 1, runId: 14, startTime: 0xEEEE, finishTime: 36300 });
+    expect(change.rows.map(row => row.id)).toEqual([4, 3, 2]);
+    expect(change.rows[0]).toMatchObject({ siid: 704, starttime: undefined, finishtime: 36300, runMissing: true });
+    expect(change.reload).toBe(false);
+  });
+
+  it("has no run to load for a card without one", () => {
+    const change = apply("cards", Insert, 4, { siId: 704, stageId: 1, runId: 0, runIdAssignError: "Cannot find run" });
+    expect(change.rows[0]).toMatchObject({ runMissing: false, error: "Cannot find run" });
+  });
+
+  it("keeps the length of the list", () => {
+    const full = Array.from({ length: RECENT_CARDS_LIMIT }, (_, i) => card(RECENT_CARDS_LIMIT - i));
+    const { rows: added } = apply("cards", Insert, 500, { siId: 1, stageId: 1 }, full);
+    expect([added.length, added[0].id]).toEqual([RECENT_CARDS_LIMIT, 500]);
+  });
+
+  it("has the run to load for a card assigned to another run only", () => {
+    const unassigned: CardRow = { id: 4, siid: 704, error: "Cannot find run", className: "" };
+    const { rows: assigned, reload } = apply("cards", Update, 4, { runId: 14, runIdAssignTS: "2026-12-31" }, [unassigned, ...rows]);
+    expect(assigned[0]).toMatchObject({ id: 4, runMissing: true });
+    expect(assigned[1]).toBe(rows[0]);
+    expect(reload).toBe(false);
+    expect(apply("cards", Update, 3, { runId: 15 }).rows[0]).toMatchObject({ run: undefined, className: "", runMissing: true });
+    expect(apply("cards", Update, 3, { runId: 0 }).rows[0].runMissing).toBe(true);
+
+    // The same run, no run again, a run being loaded already, and another change of the card.
+    expect(apply("cards", Update, 3, { runId: 13 }).rows).toBe(rows);
+    expect(apply("cards", Update, 4, { runId: 0 }, [unassigned]).rows[0]).toBe(unassigned);
+    expect(apply("cards", Update, 4, { runId: 14 }, assigned).rows).toBe(assigned);
+    expect(apply("cards", Update, 3, { printerConnectionId: 5 }).rows).toBe(rows);
+  });
+
+  it("updates the run and competitor", () => {
+    const { rows: changed } = apply("runs", Update, 13, { timeMs: 300000, misPunch: true });
+    expect(changed[0].run).toMatchObject({ timems: 300000, mispunch: true, lastname: "Novák" });
+    expect(changed[1]).toBe(rows[1]);
+    expect(apply("competitors", Update, 113, { lastName: "Nová" }).rows[0].run?.lastname).toBe("Nová");
+  });
+
+  it("reloads after a deletion and a class rename", () => {
+    expect([apply("cards", Delete, 3), apply("runs", Delete, 13), apply("classes", Update, 7, { name: "H20" })].map(c => c.reload))
+      .toEqual([true, true, true]);
+  });
+
+  it("ignores what is not shown", () => {
+    for (const change of [
+      apply("cards", Insert, 4, { siId: 704, stageId: 2, runId: 14 }),
+      apply("cards", Delete, 9),
+      apply("runs", Update, 99, { timeMs: 1000 }),
+      apply("competitors", Update, 99, { lastName: "X" }),
+      apply("punches", Insert, 1, { runId: 13 }),
+    ]) {
+      expect(change.rows).toBe(rows);
+      expect(change.reload).toBe(false);
+    }
   });
 });
 

@@ -2,6 +2,7 @@
  * SQL queries of the event DB (QuickEvent's schema), the only place the web client
  * depends on its table and column names.
  */
+import { RECENT_CARDS_LIMIT } from "~/lib/card";
 import { FINISH_PUNCH_CODE, isFinishCode } from "~/lib/classDef";
 import { UNREAL_TIME_MSEC } from "~/lib/punch";
 import { RUN_FLAGS } from "~/lib/results";
@@ -241,13 +242,13 @@ export function classRunsQuery(classId: number, stage: number): string {
 /** SI numbers in the event's table of rented cards. */
 export const RENTED_CARDS_QUERY = "SELECT siid FROM lentcards WHERE NOT ignored";
 
-const RECENT_CARDS_LIMIT = 100;
-
 /**
  * Last cards read out in the stage, newest first, with the run, competitor and class if any; see `parseCardRows`.
  * The columns of the run are named as in `resultsQuery`, its `id` is null when no run is assigned to the card.
+ * @param cardIds when set, only these cards
  */
-export function recentCardsQuery(stage: number): string {
+export function recentCardsQuery(stage: number, cardIds?: number[]): string {
+  const cardFilter = cardIds === undefined ? "" : `AND cards.id IN (${cardIds.map(sqlInt).join(", ")})`;
   return `SELECT cards.id AS card_id, cards.siId, cards.checkTime, cards.startTime, cards.finishTime, cards.runIdAssignError,
       runs.id, runs.starttimems, runs.timems, ${RUN_FLAG_COLUMNS},
       competitors.id AS competitor_id, competitors.firstname, competitors.lastname, competitors.registration,
@@ -257,6 +258,7 @@ export function recentCardsQuery(stage: number): string {
     LEFT JOIN competitors ON competitors.id = runs.competitorId
     LEFT JOIN classes ON classes.id = competitors.classId
     WHERE cards.stageId = ${sqlInt(stage)}
+      ${cardFilter}
     ORDER BY cards.id DESC
     LIMIT ${RECENT_CARDS_LIMIT}`;
 }

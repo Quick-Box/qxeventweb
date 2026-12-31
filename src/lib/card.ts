@@ -1,6 +1,8 @@
 import type { RpcValue } from "libshv-js";
 import { createSqlTable } from "~/lib/SqlTable";
-import { optionalNumber, parseRunFields, type ResultRow } from "~/lib/results";
+import { normalizedRecChngRecord, num, str } from "~/lib/recChng";
+import { optionalNumber, parseRunFields, patchCompetitor, patchRunResult, type ResultRow } from "~/lib/results";
+import { SqlOperation, type RecChng } from "~/schema/rpc-sql-schema";
 import { isControlCode } from "~/lib/classDef";
 
 /** QuickEvent SI time of a card without the time. */
@@ -51,13 +53,18 @@ export function parseReadCard(result: RpcValue): ReadCard | undefined {
   };
 }
 
+/** Length of the list of the last read cards. */
+export const RECENT_CARDS_LIMIT = 100;
+
 /** Read out card in the list of cards, without its punches. */
 export type CardRow = Omit<ReadCard, "punches"> & {
+  /** Set for a new or reassigned card whose run is not loaded yet. */
+  runMissing?: boolean;
   /** Why QuickEvent assigned no run to the card, or a note of the reader; empty when there is none. */
   error: string;
   /** Empty when the card has no run or its runner has no class. */
   className: string;
-  /** Undefined when no run is assigned to the card. */
+  /** Undefined when no run is assigned to the card, or with `runMissing`. */
   run?: Omit<ResultRow, "order">;
 };
 
@@ -74,6 +81,58 @@ export function parseCardRows(result: RpcValue): CardRow[] {
     className: String(table.get(i, "class_name") ?? ""),
     run: optionalNumber(table.get(i, "id")) === undefined ? undefined : parseRunFields(table, i),
   }));
+}
+
+/**
+ * Applies a record change to the last cards of the stage: a new card is added and a card assigned to another run
+ * is changed, both without the run (see `runMissing`), and the shown runs and competitors are updated.
+ * `reload` is set for the other changes of the shown data, they are rare. A runner moved to another class is not handled.
+ */
+export function applyRecChngToCards(rows: CardRow[], recchng: RecChng, stageId: number): { rows: CardRow[]; reload: boolean } {
+  const { id, op } = recchng;
+  const record = normalizedRecChngRecord(recchng) ?? {};
+  const patchRuns = (concerns: (run: NonNullable<CardRow["run"]>) => boolean, change: typeof patchRunResult) => ({
+    rows: rows.some(row => row.run && concerns(row.run))
+      ? rows.map(row => row.run && concerns(row.run) ? { ...row, run: change(row.run, record) } : row)
+      : rows,
+    reload: false,
+  });
+
+  switch (`${recchng.table.toLowerCase()} ${op}`) {
+    case `cards ${SqlOperation.Insert}`: {
+      if (typeof id !== "number" || num(record.stageid) !== stageId || rows.some(row => row.id === id)) break;
+      const card: CardRow = {
+        id,
+        siid: num(record.siid) ?? 0,
+        checktime: siTime(record.checktime),
+        starttime: siTime(record.starttime),
+        finishtime: siTime(record.finishtime),
+        error: str(record.runidassignerror) ?? "",
+        className: "",
+        // QuickEvent stores 0 for no run.
+        runMissing: !!record.runid,
+      };
+      return { rows: [card, ...rows].slice(0, RECENT_CARDS_LIMIT), reload: false };
+    }
+    case `cards ${SqlOperation.Update}`: {
+      if (!("runid" in record)) break;
+      // QuickEvent sends the same run once more after each readout.
+      const isReassigned = (row: CardRow) => row.id === id && !row.runMissing && row.run?.id !== (num(record.runid) || undefined);
+      if (!rows.some(isReassigned)) break;
+      return { rows: rows.map(row => isReassigned(row) ? { ...row, run: undefined, className: "", runMissing: true } : row), reload: false };
+    }
+    case `runs ${SqlOperation.Update}`:
+      return patchRuns(run => run.id === id, patchRunResult);
+    case `competitors ${SqlOperation.Update}`:
+      return patchRuns(run => run.competitor_id === id, patchCompetitor);
+    case `cards ${SqlOperation.Delete}`:
+      return { rows, reload: rows.some(row => row.id === id) };
+    case `runs ${SqlOperation.Delete}`:
+      return { rows, reload: rows.some(row => row.run?.id === id) };
+    case `classes ${SqlOperation.Update}`:
+      return { rows, reload: "name" in record };
+  }
+  return { rows, reload: false };
 }
 
 /** Seconds since midnight as hh:mm:ss. */
