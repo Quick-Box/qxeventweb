@@ -43,9 +43,11 @@ describe("queries", () => {
     expect(recentCardsQuery(2)).toContain("cards.stageId = 2");
     expect(recentCardsQuery(2)).toContain("ORDER BY cards.id DESC");
     expect(recentCardsQuery(2)).not.toContain("cards.id IN");
-    expect(recentCardsQuery(2, [7, 8])).toContain("AND cards.id IN (7, 8)");
+    expect(recentCardsQuery(2, { ids: [7, 8] })).toContain("AND cards.id IN (7, 8)");
+    expect(recentCardsQuery(2)).not.toContain("IS NULL");
+    expect(recentCardsQuery(2, { unprinted: true })).toContain("AND cards.printerConnectionId IS NULL");
     expect(() => recentCardsQuery(NaN)).toThrow();
-    expect(() => recentCardsQuery(2, [NaN])).toThrow();
+    expect(() => recentCardsQuery(2, { ids: [NaN] })).toThrow();
   });
 
   it("select the card by its ID", () => {

@@ -243,6 +243,14 @@ export function swapStartsRpcParams(a: Pick<RunRow, "id" | "starttimems">, b: Pi
 }
 
 /**
+ * Params of qxeventd's `transactionBatch` marking the card as printed, or not printed when `printer` is undefined.
+ * It fails when the printer of the card is not `expected`, so only one of more printers can take the card.
+ */
+export function setCardPrinterRpcParams(cardId: number, printer: number | undefined, expected: number | undefined) {
+  return makeMap({ commands: [updateCommand("cards", cardId, { printerConnectionId: printer }, { printerConnectionId: expected })] });
+}
+
+/**
  * Drops the edits of the fields changed between the `prev` and `next` row by somebody else, their new values are shown then.
  * @returns the edit without them and the dropped fields
  */

@@ -17,3 +17,5 @@ chromium --kiosk-printing --user-data-dir="$HOME/.qx-print" "https://<host>/even
 
 - Everything printed in this window goes to the same printer, print the results from another browser window.
 - The paper is cut by the printer driver, set it to cut after each job (document).
+- More computers can print at the same time, each with its own printer, the receipts are divided among them.
+- The printed cards are marked in `cards.printerConnectionId` as in QuickEvent, `Print new receipts` in the menu of the Cards tab prints the other ones.

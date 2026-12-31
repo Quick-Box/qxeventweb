@@ -242,11 +242,14 @@ export const RENTED_CARDS_QUERY = "SELECT siid FROM lentcards WHERE NOT ignored"
 /**
  * Last cards read out in the stage, newest first, with the run, competitor and class if any; see `parseCardRows`.
  * The columns of the run are named as in `resultsQuery`, its `id` is null when no run is assigned to the card.
- * @param cardIds when set, only these cards
+ * @param filter only the cards with the `ids`, only those whose receipt is not printed
  */
-export function recentCardsQuery(stage: number, cardIds?: number[]): string {
-  const cardFilter = cardIds === undefined ? "" : `AND cards.id IN (${cardIds.map(sqlInt).join(", ")})`;
-  return `SELECT cards.id AS card_id, cards.siId, cards.checkTime, cards.startTime, cards.finishTime, cards.runIdAssignError,
+export function recentCardsQuery(stage: number, filter: { ids?: number[]; unprinted?: boolean } = {}): string {
+  const cardFilter = [
+    filter.ids && `AND cards.id IN (${filter.ids.map(sqlInt).join(", ")})`,
+    filter.unprinted && "AND cards.printerConnectionId IS NULL",
+  ].filter(Boolean).join(" ");
+  return `SELECT cards.id AS card_id, cards.siId, cards.checkTime, cards.startTime, cards.finishTime, cards.runIdAssignError, cards.printerConnectionId,
       runs.id, runs.starttimems, runs.timems, ${RUN_FLAG_COLUMNS},
       competitors.id AS competitor_id, competitors.firstname, competitors.lastname, competitors.registration,
       classes.name AS class_name

@@ -11,7 +11,7 @@ import type { SettingsChange } from "~/lib/eventSettings";
 import { parseClassDefs, parseClassOverviews, parseCourseCodes, type ClassDef, type ClassOverview } from "~/lib/classDef";
 import { ImportCoursesResultSchema, type ImportCoursesResult } from "~/lib/courseImport";
 import { optionalNumber, parseClassResultRows, parseResultRows, rankResults, type ResultRow } from "~/lib/results";
-import { deleteCompetitorRpcParams, insertCompetitorRpcParams, insertCompetitorRunsRpcParams, saveCompetitorRunsRpcParams, swapStartsRpcParams, updateRunRpcParams, type RunChange } from "~/lib/runEdit";
+import { deleteCompetitorRpcParams, insertCompetitorRpcParams, insertCompetitorRunsRpcParams, saveCompetitorRunsRpcParams, setCardPrinterRpcParams, swapStartsRpcParams, updateRunRpcParams, type RunChange } from "~/lib/runEdit";
 import { parsePunchRows, type PunchRow } from "~/lib/punch";
 import { parseCardRows, parseReadCard, type CardRow, type ReadCard } from "~/lib/card";
 import { inflate, parseSnapshotStat, readChunks } from "~/lib/pullDb";
@@ -216,9 +216,15 @@ export function useQxEventApi() {
     listRunCourseCodes: async (eventId: number, runId: number): Promise<number[]> =>
       parseCourseCodes(await query(eventId, runCourseCodesQuery(runId))),
 
-    /** Last cards read out in the stage, newest first; only those of `cardIds` when set, see `recentCardsQuery`. */
-    listRecentCards: async (eventId: number, stage: number, cardIds?: number[]): Promise<CardRow[]> =>
-      parseCardRows(await query(eventId, recentCardsQuery(stage, cardIds))),
+    /** Last cards read out in the stage, newest first; see `recentCardsQuery` for the filter. */
+    listRecentCards: async (eventId: number, stage: number, filter?: Parameters<typeof recentCardsQuery>[1]): Promise<CardRow[]> =>
+      parseCardRows(await query(eventId, recentCardsQuery(stage, filter))),
+
+    /** Marks the card as printed by the printer, or not printed when undefined. It fails when its printer is not `expected`.
+     * It writes to the DB in qxeventd, so it can be used in Master DB mode only. */
+    setCardPrinter: async (eventId: number, cardId: number, printer: number | undefined, expected: number | undefined): Promise<void> => {
+      await call(config.eventSqlApiPath(eventId), "transactionBatch", setCardPrinterRpcParams(cardId, printer, expected));
+    },
 
     /** The card by its ID, undefined when it doesn't exist. */
     getCard: async (eventId: number, cardId: number): Promise<ReadCard | undefined> =>

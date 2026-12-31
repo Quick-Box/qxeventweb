@@ -75,7 +75,7 @@ export function printCard(target: CardTarget, card: ReadCard, courseCodes: numbe
 }
 
 /** Readout of the SI card, open while `target` is set; the card is loaded on opening. */
-export default function CardDialog(props: { eventId: number; target: CardTarget | undefined; onClose: () => void }) {
+export default function CardDialog(props: { eventId: number; target: CardTarget | undefined; onClose: () => void; onPrinted?: (cardId: number) => void }) {
   const api = useQxEventApi();
   const [card, setCard] = createSignal<ReadCard | undefined>(undefined);
   /** Codes of the run's course, the card is checked against them; undefined when they failed to load. */
@@ -114,6 +114,7 @@ export default function CardDialog(props: { eventId: number; target: CardTarget 
     if (!target) return;
     try {
       await printCard(target, card, courseCodes());
+      props.onPrinted?.(card.id);
     } catch (error) {
       showToast({ title: "Print card error", description: errorMessage(error), variant: "destructive" });
     }

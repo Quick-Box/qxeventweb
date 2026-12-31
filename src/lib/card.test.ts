@@ -26,17 +26,17 @@ describe("parsePunches", () => {
 describe("parseCardRows", () => {
   it("reads the cards, also those without a run", () => {
     const result = {
-      fields: ["card_id", "siId", "checkTime", "startTime", "finishTime", "runIdAssignError", "id", "startTimeMs", "timeMs",
+      fields: ["card_id", "siId", "checkTime", "startTime", "finishTime", "runIdAssignError", "printerConnectionId", "id", "startTimeMs", "timeMs",
         "disqualifiedByOrganizer", "misPunch", "badCheck", "notStart", "notFinish", "overTime", "notCompeting",
         "competitor_id", "firstName", "lastName", "registration", "class_name"].map(name => ({ name })),
       rows: [
-        [2, 777, 35900, 0xEEEE, 36300, null, 11, 0, 300000, false, true, false, false, false, false, false, 101, "Jan", "Novák", "ABC8001", "H21"],
-        [1, 888, 0xEEEE, 0xEEEE, 36200, "Cannot find run", ...new Array(15).fill(null)],
+        [2, 777, 35900, 0xEEEE, 36300, null, 5, 11, 0, 300000, false, true, false, false, false, false, false, 101, "Jan", "Novák", "ABC8001", "H21"],
+        [1, 888, 0xEEEE, 0xEEEE, 36200, "Cannot find run", ...new Array(16).fill(null)],
       ],
     } as never;
     const [assigned, unassigned] = parseCardRows(result);
     expect(assigned).toMatchObject({
-      id: 2, siid: 777, checktime: 35900, starttime: undefined, finishtime: 36300, error: "", className: "H21",
+      id: 2, siid: 777, checktime: 35900, starttime: undefined, finishtime: 36300, error: "", printer: 5, className: "H21",
       run: { id: 11, starttimems: 0, timems: 300000, mispunch: true, lastname: "Novák", registration: "ABC8001" },
     });
     expect(unassigned).toEqual({
@@ -85,7 +85,15 @@ describe("applyRecChngToCards", () => {
     expect(apply("cards", Update, 3, { runId: 13 }).rows).toBe(rows);
     expect(apply("cards", Update, 4, { runId: 0 }, [unassigned]).rows[0]).toBe(unassigned);
     expect(apply("cards", Update, 4, { runId: 14 }, assigned).rows).toBe(assigned);
-    expect(apply("cards", Update, 3, { printerConnectionId: 5 }).rows).toBe(rows);
+    expect(apply("cards", Update, 3, { stationNumber: 5 }).rows).toBe(rows);
+  });
+
+  it("updates the printer", () => {
+    const { rows: printed, reload } = apply("cards", Update, 3, { printerConnectionId: 5 });
+    expect(printed[0]).toEqual({ ...rows[0], printer: 5 });
+    expect(reload).toBe(false);
+    expect(apply("cards", Update, 3, { printerConnectionId: 5 }, printed).rows).toBe(printed);
+    expect(apply("cards", Update, 3, { printerConnectionId: null }, printed).rows[0].printer).toBeUndefined();
   });
 
   it("updates the error", () => {

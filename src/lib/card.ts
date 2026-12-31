@@ -63,6 +63,8 @@ export type CardRow = Omit<ReadCard, "punches"> & {
   runMissing?: boolean;
   /** Why QuickEvent assigned no run to the card, or a note of the reader; empty when there is none. */
   error: string;
+  /** ID of the QuickEvent or browser that printed the receipt, undefined when it is not printed. */
+  printer?: number;
   /** Empty when the card has no run or its runner has no class. */
   className: string;
   /** Undefined when no run is assigned to the card, or with `runMissing`. */
@@ -79,6 +81,7 @@ export function parseCardRows(result: RpcValue): CardRow[] {
     starttime: siTime(table.get(i, "starttime")),
     finishtime: siTime(table.get(i, "finishtime")),
     error: String(table.get(i, "runidassignerror") ?? ""),
+    printer: optionalNumber(table.get(i, "printerconnectionid")),
     className: String(table.get(i, "class_name") ?? ""),
     run: optionalNumber(table.get(i, "id")) === undefined ? undefined : parseRunFields(table, i),
   }));
@@ -86,7 +89,7 @@ export function parseCardRows(result: RpcValue): CardRow[] {
 
 /**
  * Applies a record change to the last cards of the stage: a new card is added and a card assigned to another run
- * is changed, both without the run (see `runMissing`), and the shown errors, runs and competitors are updated.
+ * is changed, both without the run (see `runMissing`), and the shown errors, printers, runs and competitors are updated.
  * `reload` is set for the other changes of the shown data, they are rare. A runner moved to another class is not handled.
  */
 export function applyRecChngToCards(rows: CardRow[], recchng: RecChng, stageId: number): { rows: CardRow[]; reload: boolean } {
@@ -109,6 +112,7 @@ export function applyRecChngToCards(rows: CardRow[], recchng: RecChng, stageId: 
         starttime: siTime(record.starttime),
         finishtime: siTime(record.finishtime),
         error: str(record.runidassignerror) ?? "",
+        printer: num(record.printerconnectionid),
         className: "",
         // QuickEvent stores 0 for no run.
         runMissing: !!record.runid,
@@ -121,8 +125,9 @@ export function applyRecChngToCards(rows: CardRow[], recchng: RecChng, stageId: 
       const error = "runidassignerror" in record ? str(record.runidassignerror) ?? "" : card.error;
       // QuickEvent sends the same run once more after each readout.
       const isReassigned = "runid" in record && !card.runMissing && card.run?.id !== (num(record.runid) || undefined);
-      if (!isReassigned && error === card.error) break;
-      const changed: CardRow = isReassigned ? { ...card, error, run: undefined, className: "", runMissing: true } : { ...card, error };
+      const printer = "printerconnectionid" in record ? num(record.printerconnectionid) : card.printer;
+      if (!isReassigned && error === card.error && printer === card.printer) break;
+      const changed: CardRow = { ...card, error, printer, ...isReassigned && { run: undefined, className: "", runMissing: true } };
       return { rows: rows.map(row => row === card ? changed : row), reload: false };
     }
     case `runs ${SqlOperation.Update}`:

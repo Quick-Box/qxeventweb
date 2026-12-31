@@ -3,19 +3,21 @@ import { useQxEventApi } from "~/api/qxeventApi";
 import AutoPrintSwitch from "~/components/AutoPrintSwitch";
 import CardDialog, { cardRowTarget, startDayTime, type CardTarget } from "~/components/CardDialog";
 import { ResultStatusBadge } from "~/components/ResultStatusBadge";
+import PrintNewDialog from "~/components/PrintNewDialog";
 import { StageSelect } from "~/components/StageSelect";
 import { HamburgerMenu } from "~/components/ui/hamburger-menu";
 import { Table, type TableColumn } from "~/components/ui/table";
+import { showToast } from "~/components/ui/toast";
 import { useWsClient } from "~/context/WsClient";
 import { applyRecChngToCards, cardReadout, type CardRow } from "~/lib/card";
 import type { Listen } from "~/lib/emitter";
 import type { EventConfig } from "~/lib/eventConfig";
-import { createDebounced, createLiveRows, createThrottled } from "~/lib/reactive";
+import { createDebounced, createLiveRows, createThrottled, errorMessage } from "~/lib/reactive";
 import { formatResultTime, isFinished, runStatus } from "~/lib/results";
 import { compareOptional, fullName } from "~/lib/runnerEntry";
 import type { EventRecord } from "~/schema/event-record-schema";
 import type { RecChng } from "~/schema/rpc-sql-schema";
-import { canAutoPrint } from "~/stores/receiptPrinter";
+import { canAutoPrint, useReceiptPrint } from "~/stores/receiptPrinter";
 
 // Most changes are applied to the rows, the other ones reload the table at most once per this time.
 const RELOAD_INTERVAL_MS = 1000;
@@ -54,7 +56,7 @@ export default function CardsTab(props: {
     const ids = cards.rows().filter(row => row.runMissing).map(row => row.id);
     if (stage === undefined || ids.length === 0) return;
     try {
-      const loaded = new Map((await api.listRecentCards(eventId, stage, ids)).map(row => [row.id, row]));
+      const loaded = new Map((await api.listRecentCards(eventId, stage, { ids })).map(row => [row.id, row]));
       // The IDs are unique in the event only.
       if (eventId === props.eventId) cards.setRows(rows => rows.map(row => loaded.get(row.id) ?? row));
     } catch (error) {
@@ -90,6 +92,16 @@ export default function CardsTab(props: {
 
   const [cardTarget, setCardTarget] = createSignal<CardTarget | undefined>(undefined);
   const showCard = (row: CardRow) => setCardTarget(cardRowTarget(row, props.workingStage(), props.eventConfig()));
+
+  const { markPrinted } = useReceiptPrint();
+  const canPrintNew = () => canAutoPrint(props.eventRecord());
+  const [printNewOpen, setPrintNewOpen] = createSignal(false);
+  const onPrinted = (cardId: number) => {
+    const stage = props.workingStage();
+    if (stage === undefined || !canPrintNew()) return;
+    markPrinted({ eventId: props.eventId, stage }, cardId)
+      .catch(e => showToast({ title: "Mark card as printed error", description: errorMessage(e), variant: "destructive" }));
+  };
 
   const columns: TableColumn<CardRow>[] = [
     {
@@ -163,6 +175,15 @@ export default function CardsTab(props: {
       align: "center",
       width: "100px",
     },
+    {
+      key: "printed",
+      header: "Printed",
+      cell: row => row.printer === undefined ? "" : <span title="The receipt is printed">✓</span>,
+      sortFn: (a, b) => Number(a.printer !== undefined) - Number(b.printer !== undefined),
+      align: "center",
+      width: "90px",
+      hidden: "hidden sm:table-cell",
+    },
   ];
 
   return (
@@ -174,11 +195,16 @@ export default function CardsTab(props: {
           onChange={props.setWorkingStage}
           disabled={status() !== "Connected"}
         />
-        <Show when={canAutoPrint(props.eventRecord())}>
+        <Show when={canPrintNew()}>
           <AutoPrintSwitch eventId={props.eventId} />
         </Show>
         <HamburgerMenu
           items={[
+            ...canPrintNew() ? [{
+              label: "Print new receipts",
+              onClick: () => setPrintNewOpen(true),
+              disabled: props.workingStage() === undefined || status() !== "Connected",
+            }] : [],
             {
               label: cards.loading() ? "Loading..." : "Refresh",
               onClick: cards.reload,
@@ -206,7 +232,14 @@ export default function CardsTab(props: {
         />
       </div>
 
-      <CardDialog eventId={props.eventId} target={cardTarget()} onClose={() => setCardTarget(undefined)} />
+      <CardDialog eventId={props.eventId} target={cardTarget()} onClose={() => setCardTarget(undefined)} onPrinted={onPrinted} />
+      <PrintNewDialog
+        open={printNewOpen()}
+        onClose={() => setPrintNewOpen(false)}
+        eventId={props.eventId}
+        stage={props.workingStage()}
+        eventConfig={props.eventConfig}
+      />
     </div>
   );
 }

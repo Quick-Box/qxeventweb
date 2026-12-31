@@ -14,6 +14,11 @@ describe("cardsToPrint", () => {
   it("prints the newer cards from the oldest one", () => {
     expect(cardsToPrint(ids(5, 4, 3), 3).print).toEqual(ids(4, 5));
   });
+  it("leaves out the cards printed by another browser", () => {
+    const isPrinted = ({ id }: { id: number }) => id !== 4;
+    expect(cardsToPrint(ids(5, 4, 3), 2, isPrinted).print).toEqual(ids(4));
+    expect(cardsToPrint(ids(6, 5), 4, isPrinted)).toEqual({ print: [], skipped: 0, last: 6 });
+  });
   it("starts again when the IDs went back", () => {
     expect(cardsToPrint(ids(2, 1), 50)).toEqual({ print: [], skipped: 0, last: 2 });
   });

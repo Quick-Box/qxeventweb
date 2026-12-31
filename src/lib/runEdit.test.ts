@@ -1,6 +1,6 @@
 import { toCpon } from "libshv-js";
 import { describe, expect, it } from "vitest";
-import { applyRunEdit, deleteCompetitorRpcParams, dropChangedEdits, expectedRunValues, insertCompetitorRpcParams, insertCompetitorRunsRpcParams, NEW_RUN_ROW, parseResultTime, parseTimeOfDay, saveCompetitorRunsRpcParams, swapStartsRpcParams, updateRunRpcParams, type RunEdit } from "./runEdit";
+import { applyRunEdit, deleteCompetitorRpcParams, dropChangedEdits, expectedRunValues, insertCompetitorRpcParams, insertCompetitorRunsRpcParams, NEW_RUN_ROW, parseResultTime, parseTimeOfDay, saveCompetitorRunsRpcParams, setCardPrinterRpcParams, swapStartsRpcParams, updateRunRpcParams, type RunEdit } from "./runEdit";
 import type { RunRow } from "./runs";
 
 const stageStart = new Date(2026, 5, 1, 10, 0, 0);
@@ -161,5 +161,12 @@ describe("dropChangedEdits", () => {
       edit: { text: { lastname: "Dvorak", starttimems: "10:06:00" }, flags: { mispunch: true } },
       dropped: ["siid", "cardlent"],
     });
+  });
+});
+
+describe("setCardPrinterRpcParams", () => {
+  it("claims a card not printed yet only", () => {
+    expect(toCpon(setCardPrinterRpcParams(7, 5, undefined))).toBe(
+      '{"commands":[{"Update":{"table":"cards","id":7,"record":{"printerConnectionId":5},"expected":{"printerConnectionId":null}}}]}');
   });
 });

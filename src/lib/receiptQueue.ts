@@ -13,13 +13,15 @@ export type ReceiptSource = { eventId: number; stage: number };
 /**
  * Picks the cards to print, the oldest first, from the last cards of the stage.
  * @param last ID of the last handled card, undefined when there is none yet; the cards read so far are not printed then
+ * @param isPrinted tells the cards printed by another browser
  * @returns the cards, the number of those left out because there are too many, and the new `last` when there is nothing to print
  */
-export function cardsToPrint<C extends { id: number }>(cards: C[], last: number | undefined): { print: C[]; skipped: number; last: number } {
+export function cardsToPrint<C extends { id: number }>(cards: C[], last: number | undefined, isPrinted: (card: C) => boolean = () => false): { print: C[]; skipped: number; last: number } {
   const newest = cards.reduce((max, card) => Math.max(max, card.id), 0);
   // The newest card is older than the last handled one when cards were deleted or the event DB was replaced.
   if (last === undefined || newest <= last) return { print: [], skipped: 0, last: newest };
-  const missed = cards.filter(card => card.id > last).sort((a, b) => a.id - b.id);
+  const missed = cards.filter(card => card.id > last && !isPrinted(card)).sort((a, b) => a.id - b.id);
+  if (missed.length === 0) return { print: [], skipped: 0, last: newest };
   return missed.length > MAX_MISSED_CARDS
     ? { print: [], skipped: missed.length, last: newest }
     : { print: missed, skipped: 0, last };
@@ -38,6 +40,9 @@ export function createReceiptQueue<C extends { id: number }>(options: {
   onRecchng: Listen<RecChng>;
   /** Last cards read out in the stage. */
   load: (source: ReceiptSource) => Promise<C[]>;
+  /** The card is printed by another browser already. */
+  isPrinted?: (card: C) => boolean;
+  /** Also decides whether the card is not left to another browser. */
   print: (source: ReceiptSource, card: C) => Promise<void>;
   /** The card is undefined when the cards failed to load. */
   onError: (message: string, card?: C) => void;
@@ -67,7 +72,7 @@ export function createReceiptQueue<C extends { id: number }>(options: {
       return;
     }
     if (!isCurrent(src)) return;
-    const { print, skipped, last } = cardsToPrint(cards, lastCards.get(key(src)));
+    const { print, skipped, last } = cardsToPrint(cards, lastCards.get(key(src)), options.isPrinted);
     setLast(src, last);
     if (skipped > 0) options.onSkipped(skipped);
     for (const card of print) {
