@@ -2,6 +2,7 @@ import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
 import { useQxEventApi } from "~/api/qxeventApi";
 import { Button } from "~/components/ui/button";
 import { DateTimeField } from "~/components/ui/date-time-field";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs";
 import { TextField, TextFieldErrorMessage, TextFieldInput, TextFieldLabel } from "~/components/ui/text-field";
 import { showToast } from "~/components/ui/toast";
 import { useAuth } from "~/context/AuthContext";
@@ -20,6 +21,14 @@ const STATION_CODE_FIELDS: { key: keyof StationCodes; label: string; placeholder
   { key: "outOfOrder", label: "Controls out of order" },
   { key: "alt", label: "Alternative codes", placeholder: "e.g. 131=31" },
 ];
+
+type SettingsTab = "event" | "stages" | "codes";
+
+/** Tab where the settings field is edited. */
+function fieldTab(field: string): SettingsTab {
+  if (field.includes("/stationCodes/")) return "codes";
+  return field === "currentStage" || field.endsWith("/startDateTime") ? "stages" : "event";
+}
 
 /** Event config edited by the event owner, read only for the organizers. The fields not edited follow the live changes of the config. */
 export default function EventSettingsTab(props: {
@@ -43,6 +52,8 @@ export default function EventSettingsTab(props: {
   const disabled = () => !isOwner() || !isEditableMode() || saving() || status() !== "Connected";
   const canSave = () => !disabled() && result().changes.length > 0 && Object.keys(result().errors).length === 0;
   const stages = createMemo(() => Array.from({ length: props.eventConfig().stageCount }, (_, i) => i + 1));
+
+  const tabHasError = (tab: SettingsTab) => Object.keys(result().errors).some(field => fieldTab(field) === tab);
 
   const fieldText = (field: SettingsField) => edit()[field] ?? settingsFieldText(props.eventConfig(), field);
   const setText = (field: SettingsField, value: string) => setEdit(prev => ({ ...prev, [field]: value }));
@@ -86,6 +97,12 @@ export default function EventSettingsTab(props: {
     </TextField>
   );
 
+  const SettingsTabTrigger = (p: { tab: SettingsTab; label: string }) => (
+    <TabsTrigger value={p.tab} class={tabHasError(p.tab) ? "text-destructive data-[selected]:text-destructive" : undefined}>
+      {p.label}
+    </TabsTrigger>
+  );
+
   const FieldError = (p: { text: string | undefined }) => (
     <Show when={p.text}><div class="mt-1 text-xs text-destructive">{p.text}</div></Show>
   );
@@ -118,27 +135,41 @@ export default function EventSettingsTab(props: {
         </div>
       </Show>
 
-      <div class="grid grid-cols-1 gap-x-8 gap-y-4 md:grid-cols-2">
-        <div class="min-w-0 space-y-4">
-          <Field field="name" label="Name *" />
-          <Field field="place" label="Place" />
-          <Field field="country" label="Country" />
-          <div class="min-w-0">
-            <DateTimeField
-              label="Date"
-              date={fieldText("date") || undefined}
-              time={fieldText("time") || undefined}
-              onDateChange={date => setText("date", date ?? "")}
-              onTimeChange={time => setText("time", time ?? "")}
-              disabled={disabled()}
-            />
-            <FieldError text={result().errors.date ?? result().errors.time} />
-          </div>
-          <Field field="director" label="Director" />
-          <Field field="mainReferee" label="Main referee" />
-        </div>
+      {/* All tabs are saved together, those with an error are marked as the error can be on a hidden one. */}
+      <Tabs defaultValue="event" class="w-full">
+        <TabsList>
+          <SettingsTabTrigger tab="event" label="Event" />
+          <SettingsTabTrigger tab="stages" label="Stages" />
+          <SettingsTabTrigger tab="codes" label="Codes" />
+        </TabsList>
 
-        <div class="min-w-0 space-y-4">
+        <TabsContent value="event" class="mt-4">
+          <div class="grid grid-cols-1 gap-x-8 gap-y-4 md:grid-cols-2">
+            <div class="min-w-0 space-y-4">
+              <Field field="name" label="Name *" />
+              <Field field="place" label="Place" />
+              <Field field="country" label="Country" />
+              <div class="min-w-0">
+                <DateTimeField
+                  label="Date"
+                  date={fieldText("date") || undefined}
+                  time={fieldText("time") || undefined}
+                  onDateChange={date => setText("date", date ?? "")}
+                  onTimeChange={time => setText("time", time ?? "")}
+                  disabled={disabled()}
+                />
+                <FieldError text={result().errors.date ?? result().errors.time} />
+              </div>
+            </div>
+
+            <div class="min-w-0 space-y-4">
+              <Field field="director" label="Director" />
+              <Field field="mainReferee" label="Main referee" />
+            </div>
+          </div>
+        </TabsContent>
+
+        <TabsContent value="stages" class="mt-4 max-w-sm space-y-4">
           <div class="min-w-0">
             <label class="flex flex-col gap-1 text-sm font-medium leading-none">
               Current stage
@@ -162,29 +193,28 @@ export default function EventSettingsTab(props: {
             </Show>
           </div>
           <For each={stages()}>{stage => <StageStartField stage={stage} />}</For>
-        </div>
-      </div>
+        </TabsContent>
 
-      <div class="space-y-4">
-        <div>
-          <div class="font-medium">Station codes</div>
-          <div class="text-xs text-muted-foreground">
-            Codes separated by a comma. An alternative code is accepted instead of the control one, 131=31 means that 131 is punched instead of 31.
+        <TabsContent value="codes" class="mt-4">
+          <div class="space-y-4">
+            <div class="text-xs text-muted-foreground">
+              Station codes separated by a comma. An alternative code is accepted instead of the control one, 131=31 means that 131 is punched instead of 31.
+            </div>
+            <For each={stages()}>
+              {stage => (
+                <fieldset class="min-w-0">
+                  <legend class="mb-2 text-sm font-medium">Stage {stage}</legend>
+                  <div class="grid grid-cols-[repeat(auto-fill,10rem)] gap-x-4 gap-y-3">
+                    <For each={STATION_CODE_FIELDS}>
+                      {({ key, label, placeholder }) => <Field field={stationCodesField(stage, key)} label={label} placeholder={placeholder} />}
+                    </For>
+                  </div>
+                </fieldset>
+              )}
+            </For>
           </div>
-        </div>
-        <For each={stages()}>
-          {stage => (
-            <fieldset class="min-w-0">
-              <legend class="mb-2 text-sm font-medium">Stage {stage}</legend>
-              <div class="grid grid-cols-[repeat(auto-fill,10rem)] gap-x-4 gap-y-3">
-                <For each={STATION_CODE_FIELDS}>
-                  {({ key, label, placeholder }) => <Field field={stationCodesField(stage, key)} label={label} placeholder={placeholder} />}
-                </For>
-              </div>
-            </fieldset>
-          )}
-        </For>
-      </div>
+        </TabsContent>
+      </Tabs>
 
       <Show when={isOwner()}>
         <div class="flex justify-end">
