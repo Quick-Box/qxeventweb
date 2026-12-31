@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { classOverviewsQuery, classRunsQuery, classesQuery, competitorRunIdsQuery, competitorRunsQuery, lateEntriesQuery, recentPunchesQuery, registrationQuery, resultsQuery, runCardQuery, runCourseCodesQuery, runsQuery, globPattern, searchRegistrationsQuery, sqlQuotedString, stageResultsQuery } from "./sql";
+import { cardQuery, classOverviewsQuery, classRunsQuery, classesQuery, competitorRunIdsQuery, competitorRunsQuery, lateEntriesQuery, recentCardsQuery, recentPunchesQuery, registrationQuery, resultsQuery, runCardQuery, runCourseCodesQuery, runsQuery, globPattern, searchRegistrationsQuery, sqlQuotedString, stageResultsQuery } from "./sql";
 
 describe("sqlQuotedString", () => {
   it("doubles single quotes", () => {
@@ -37,6 +37,17 @@ describe("queries", () => {
     expect(recentPunchesQuery(2)).not.toContain("competitors.classId =");
     expect(recentPunchesQuery(2, { classId: 7 })).toContain("competitors.classId = 7");
     expect(() => recentPunchesQuery(2, { classId: NaN })).toThrow();
+  });
+
+  it("select the recent cards of the stage", () => {
+    expect(recentCardsQuery(2)).toContain("cards.stageId = 2");
+    expect(recentCardsQuery(2)).toContain("ORDER BY cards.id DESC");
+    expect(() => recentCardsQuery(NaN)).toThrow();
+  });
+
+  it("select the card by its ID", () => {
+    expect(cardQuery(42)).toContain("WHERE id = 42");
+    expect(() => cardQuery(NaN)).toThrow();
   });
 
   it("select the last card of the run", () => {

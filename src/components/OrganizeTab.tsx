@@ -1,3 +1,4 @@
+import CardsTab from "~/components/CardsTab";
 import ClassesTab from "~/components/ClassesTab";
 import EventSettingsTab from "~/components/EventSettingsTab";
 import RunsTab from "~/components/RunsTab";
@@ -23,6 +24,7 @@ export default function OrganizeTab(props: {
       <TabsList class="flex w-full flex-row">
         <TabsTrigger value="runs">Runs</TabsTrigger>
         <TabsTrigger value="classes">Classes</TabsTrigger>
+        <TabsTrigger value="cards">Cards</TabsTrigger>
         <TabsTrigger value="settings">Settings</TabsTrigger>
       </TabsList>
 
@@ -44,6 +46,16 @@ export default function OrganizeTab(props: {
           eventRecord={props.eventRecord}
           workingStage={props.workingStage}
           setWorkingStage={props.setWorkingStage}
+        />
+      </TabsContent>
+
+      <TabsContent value="cards" class="space-y-4">
+        <CardsTab
+          eventId={props.eventId}
+          eventConfig={props.eventConfig}
+          workingStage={props.workingStage}
+          setWorkingStage={props.setWorkingStage}
+          onRecchng={props.onRecchng}
         />
       </TabsContent>
 

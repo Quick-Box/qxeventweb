@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cardReadout, formatDayTime, formatInterval, matchCourse, parsePunches, siInterval, type ReadCard } from "./card";
+import { cardReadout, formatDayTime, formatInterval, matchCourse, parseCardRows, parsePunches, siInterval, type ReadCard } from "./card";
 
 describe("parsePunches", () => {
   it("parses the QuickEvent punches JSON", () => {
@@ -18,6 +18,28 @@ describe("parsePunches", () => {
   it("rejects a malformed list", () => {
     expect(() => parsePunches("{}")).toThrow();
     expect(() => parsePunches("[1]")).toThrow();
+  });
+});
+
+describe("parseCardRows", () => {
+  it("reads the cards, also those without a run", () => {
+    const result = {
+      fields: ["card_id", "siId", "checkTime", "startTime", "finishTime", "runIdAssignError", "id", "startTimeMs", "timeMs",
+        "disqualifiedByOrganizer", "misPunch", "badCheck", "notStart", "notFinish", "overTime", "notCompeting",
+        "competitor_id", "firstName", "lastName", "registration", "class_name"].map(name => ({ name })),
+      rows: [
+        [2, 777, 35900, 0xEEEE, 36300, null, 11, 0, 300000, false, true, false, false, false, false, false, 101, "Jan", "Novák", "ABC8001", "H21"],
+        [1, 888, 0xEEEE, 0xEEEE, 36200, "Cannot find run", ...new Array(15).fill(null)],
+      ],
+    } as never;
+    const [assigned, unassigned] = parseCardRows(result);
+    expect(assigned).toMatchObject({
+      id: 2, siid: 777, checktime: 35900, starttime: undefined, finishtime: 36300, error: "", className: "H21",
+      run: { id: 11, starttimems: 0, timems: 300000, mispunch: true, lastname: "Novák", registration: "ABC8001" },
+    });
+    expect(unassigned).toEqual({
+      id: 1, siid: 888, checktime: undefined, starttime: undefined, finishtime: 36200, error: "Cannot find run", className: "", run: undefined,
+    });
   });
 });
 

@@ -10,9 +10,12 @@ import { printHtml } from "~/lib/printHtml";
 import { errorMessage } from "~/lib/reactive";
 import { fullName } from "~/lib/runnerEntry";
 
-/** The run to show the card of. */
+/** The card to show, or the run to show the last card of. */
 export type CardTarget = {
-  runId: number;
+  /** The last card of the run is shown when undefined. */
+  cardId?: number;
+  /** Undefined for a card without a run, it is not checked against a course then. */
+  runId: number | undefined;
   /** Shown in the title, e.g. the competitor's name. */
   title: string;
   className: string | undefined;
@@ -29,7 +32,7 @@ export function startDayTime(starttimems: number | undefined, stageStart: Date |
 
 /** Card dialog target of a run in a table of a class in the stage, the stage is in the title with more stages. */
 export function runCardTarget(
-  run: { id: number; lastname?: string; firstname?: string; starttimems?: number },
+  run: { id: number | undefined; lastname?: string; firstname?: string; starttimems?: number },
   where: { className: string | undefined; stage: number | undefined; stageCount: number; stageStart: Date | undefined },
 ): CardTarget {
   return {
@@ -41,7 +44,7 @@ export function runCardTarget(
   };
 }
 
-/** Readout of the run's SI card, open while `target` is set; the card is loaded on opening. */
+/** Readout of the SI card, open while `target` is set; the card is loaded on opening. */
 export default function CardDialog(props: { eventId: number; target: CardTarget | undefined; onClose: () => void }) {
   const api = useQxEventApi();
   const [card, setCard] = createSignal<ReadCard | undefined>(undefined);
@@ -54,9 +57,9 @@ export default function CardDialog(props: { eventId: number; target: CardTarget 
   // The last target stays shown while the dialog is closing.
   const [shown, setShown] = createSignal<CardTarget | undefined>(undefined);
 
-  createEffect(on(() => props.target?.runId, runId => {
-    const target = props.target;
-    if (runId === undefined || !target) return;
+  createEffect(on(() => props.target, target => {
+    if (!target) return;
+    const { cardId, runId } = target;
     setShown(target);
     const req = ++request;
     setCard(undefined);
@@ -64,8 +67,11 @@ export default function CardDialog(props: { eventId: number; target: CardTarget 
     setError(undefined);
     setLoading(true);
     // The card is shown unchecked when the course fails to load.
-    const codes = api.listRunCourseCodes(props.eventId, runId).catch(() => undefined);
-    Promise.all([api.getRunCard(props.eventId, runId), codes])
+    const codes = runId === undefined ? undefined : api.listRunCourseCodes(props.eventId, runId).catch(() => undefined);
+    const card = cardId !== undefined ? api.getCard(props.eventId, cardId)
+      : runId !== undefined ? api.getRunCard(props.eventId, runId)
+      : undefined;
+    Promise.all([card, codes])
       .then(([result, codes]) => { if (req === request) { setCard(result); setCourseCodes(codes); } })
       .catch(e => { if (req === request) setError(errorMessage(e)); })
       .finally(() => { if (req === request) setLoading(false); });
@@ -98,7 +104,7 @@ export default function CardDialog(props: { eventId: number; target: CardTarget 
           when={card()}
           fallback={
             <p class="text-sm text-muted-foreground">
-              {loading() ? "Loading..." : error() ? `Load card error: ${error()}` : "No card read out for this run."}
+              {loading() ? "Loading..." : error() ? `Load card error: ${error()}` : shown()?.cardId !== undefined ? "Card not found." : "No card read out for this run."}
             </p>
           }
         >

@@ -241,6 +241,33 @@ export function classRunsQuery(classId: number, stage: number): string {
 /** SI numbers in the event's table of rented cards. */
 export const RENTED_CARDS_QUERY = "SELECT siid FROM lentcards WHERE NOT ignored";
 
+const RECENT_CARDS_LIMIT = 100;
+
+/**
+ * Last cards read out in the stage, newest first, with the run, competitor and class if any; see `parseCardRows`.
+ * The columns of the run are named as in `resultsQuery`, its `id` is null when no run is assigned to the card.
+ */
+export function recentCardsQuery(stage: number): string {
+  return `SELECT cards.id AS card_id, cards.siId, cards.checkTime, cards.startTime, cards.finishTime, cards.runIdAssignError,
+      runs.id, runs.starttimems, runs.timems, ${RUN_FLAG_COLUMNS},
+      competitors.id AS competitor_id, competitors.firstname, competitors.lastname, competitors.registration,
+      classes.name AS class_name
+    FROM cards
+    LEFT JOIN runs ON runs.id = cards.runId
+    LEFT JOIN competitors ON competitors.id = runs.competitorId
+    LEFT JOIN classes ON classes.id = competitors.classId
+    WHERE cards.stageId = ${sqlInt(stage)}
+    ORDER BY cards.id DESC
+    LIMIT ${RECENT_CARDS_LIMIT}`;
+}
+
+/** The card by its `cards` ID, see `parseReadCard`. */
+export function cardQuery(cardId: number): string {
+  return `SELECT id, siId, checkTime, startTime, finishTime, punches
+    FROM cards
+    WHERE id = ${sqlInt(cardId)}`;
+}
+
 /** The last card read out for the run, see `parseReadCard`. */
 export function runCardQuery(runId: number): string {
   return `SELECT id, siId, checkTime, startTime, finishTime, punches

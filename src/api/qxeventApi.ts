@@ -13,7 +13,7 @@ import { ImportCoursesResultSchema, type ImportCoursesResult } from "~/lib/cours
 import { optionalNumber, parseClassResultRows, parseResultRows, rankResults, type ResultRow } from "~/lib/results";
 import { deleteCompetitorRpcParams, insertCompetitorRpcParams, insertCompetitorRunsRpcParams, saveCompetitorRunsRpcParams, swapStartsRpcParams, updateRunRpcParams, type RunChange } from "~/lib/runEdit";
 import { parsePunchRows, type PunchRow } from "~/lib/punch";
-import { parseReadCard, type ReadCard } from "~/lib/card";
+import { parseCardRows, parseReadCard, type CardRow, type ReadCard } from "~/lib/card";
 import { inflate, parseSnapshotStat, readChunks } from "~/lib/pullDb";
 import { checkQbeData, deflate, parseMaxWrite, sha1, writeChunks } from "~/lib/pushDb";
 import { parseRunRows, parseStageRunRows, sortRuns, type RunRow } from "~/lib/runs";
@@ -30,7 +30,7 @@ import {
   type EventRecord,
   type EventTableRecord,
 } from "~/schema/event-record-schema";
-import { CONFIG_QUERY, RADIO_CODES_QUERY, RENTED_CARDS_QUERY, classNamesQuery, classOverviewsQuery, classRunsQuery, courseCodesQuery, classesQuery, competitorRunIdsQuery, competitorRunsQuery, lateEntriesQuery, recentPunchesQuery, registrationQuery, resultsQuery, runCardQuery, runCourseCodesQuery, runInfosQuery, runsQuery, searchRegistrationsQuery, stageResultsQuery } from "./sql";
+import { CONFIG_QUERY, RADIO_CODES_QUERY, RENTED_CARDS_QUERY, cardQuery, classNamesQuery, classOverviewsQuery, classRunsQuery, courseCodesQuery, classesQuery, competitorRunIdsQuery, competitorRunsQuery, lateEntriesQuery, recentCardsQuery, recentPunchesQuery, registrationQuery, resultsQuery, runCardQuery, runCourseCodesQuery, runInfosQuery, runsQuery, searchRegistrationsQuery, stageResultsQuery } from "./sql";
 
 /** Parses the `eventRecord` result or the `eventRecordChng` signal param. */
 export function parseEventRecord(value: unknown): EventRecord {
@@ -215,6 +215,14 @@ export function useQxEventApi() {
     /** Codes of the run's course in its stage, empty when the class has no course; see `runCourseCodesQuery`. */
     listRunCourseCodes: async (eventId: number, runId: number): Promise<number[]> =>
       parseCourseCodes(await query(eventId, runCourseCodesQuery(runId))),
+
+    /** Last cards read out in the stage, newest first, see `recentCardsQuery`. */
+    listRecentCards: async (eventId: number, stage: number): Promise<CardRow[]> =>
+      parseCardRows(await query(eventId, recentCardsQuery(stage))),
+
+    /** The card by its ID, undefined when it doesn't exist. */
+    getCard: async (eventId: number, cardId: number): Promise<ReadCard | undefined> =>
+      parseReadCard(await query(eventId, cardQuery(cardId))),
 
     /** The last card read out for the run, undefined when there is none. */
     getRunCard: async (eventId: number, runId: number): Promise<ReadCard | undefined> =>

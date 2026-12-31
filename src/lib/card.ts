@@ -1,6 +1,6 @@
 import type { RpcValue } from "libshv-js";
 import { createSqlTable } from "~/lib/SqlTable";
-import { optionalNumber } from "~/lib/results";
+import { optionalNumber, parseRunFields, type ResultRow } from "~/lib/results";
 import { isControlCode } from "~/lib/classDef";
 
 /** QuickEvent SI time of a card without the time. */
@@ -37,7 +37,7 @@ export function parsePunches(json: unknown): CardPunch[] {
   });
 }
 
-/** Parses the result of `runCardQuery`, undefined when the run has no card read out. */
+/** Parses the result of `runCardQuery` or `cardQuery`, undefined when there is no such card. */
 export function parseReadCard(result: RpcValue): ReadCard | undefined {
   const table = createSqlTable(result);
   if (table.rowCount() === 0) return undefined;
@@ -49,6 +49,31 @@ export function parseReadCard(result: RpcValue): ReadCard | undefined {
     finishtime: siTime(table.get(0, "finishtime")),
     punches: parsePunches(table.get(0, "punches")),
   };
+}
+
+/** Read out card in the list of cards, without its punches. */
+export type CardRow = Omit<ReadCard, "punches"> & {
+  /** Why QuickEvent assigned no run to the card, or a note of the reader; empty when there is none. */
+  error: string;
+  /** Empty when the card has no run or its runner has no class. */
+  className: string;
+  /** Undefined when no run is assigned to the card. */
+  run?: Omit<ResultRow, "order">;
+};
+
+/** Parses the result of `recentCardsQuery`. */
+export function parseCardRows(result: RpcValue): CardRow[] {
+  const table = createSqlTable(result);
+  return Array.from({ length: table.rowCount() }, (_, i) => ({
+    id: Number(table.get(i, "card_id")),
+    siid: Number(table.get(i, "siid")),
+    checktime: siTime(table.get(i, "checktime")),
+    starttime: siTime(table.get(i, "starttime")),
+    finishtime: siTime(table.get(i, "finishtime")),
+    error: String(table.get(i, "runidassignerror") ?? ""),
+    className: String(table.get(i, "class_name") ?? ""),
+    run: optionalNumber(table.get(i, "id")) === undefined ? undefined : parseRunFields(table, i),
+  }));
 }
 
 /** Seconds since midnight as hh:mm:ss. */
