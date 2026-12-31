@@ -87,6 +87,16 @@ describe("applyRecChngToCards", () => {
     expect(apply("cards", Update, 3, { printerConnectionId: 5 }).rows).toBe(rows);
   });
 
+  it("updates the error", () => {
+    const { rows: changed, reload } = apply("cards", Update, 3, { runIdAssignError: "Missing codes: 1-31" });
+    expect(changed[0]).toEqual({ ...rows[0], error: "Missing codes: 1-31" });
+    expect(changed[1]).toBe(rows[1]);
+    expect(reload).toBe(false);
+    expect(apply("cards", Update, 3, { runIdAssignError: null }, changed).rows[0].error).toBe("");
+    expect(apply("cards", Update, 3, { runIdAssignError: null }).rows).toBe(rows);
+    expect(apply("cards", Update, 9, { runIdAssignError: "x" }).rows).toBe(rows);
+  });
+
   it("updates the run and competitor", () => {
     const { rows: changed } = apply("runs", Update, 13, { timeMs: 300000, misPunch: true });
     expect(changed[0].run).toMatchObject({ timems: 300000, mispunch: true, lastname: "Novák" });

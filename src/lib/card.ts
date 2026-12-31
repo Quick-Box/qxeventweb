@@ -85,7 +85,7 @@ export function parseCardRows(result: RpcValue): CardRow[] {
 
 /**
  * Applies a record change to the last cards of the stage: a new card is added and a card assigned to another run
- * is changed, both without the run (see `runMissing`), and the shown runs and competitors are updated.
+ * is changed, both without the run (see `runMissing`), and the shown errors, runs and competitors are updated.
  * `reload` is set for the other changes of the shown data, they are rare. A runner moved to another class is not handled.
  */
 export function applyRecChngToCards(rows: CardRow[], recchng: RecChng, stageId: number): { rows: CardRow[]; reload: boolean } {
@@ -115,11 +115,14 @@ export function applyRecChngToCards(rows: CardRow[], recchng: RecChng, stageId: 
       return { rows: [card, ...rows].slice(0, RECENT_CARDS_LIMIT), reload: false };
     }
     case `cards ${SqlOperation.Update}`: {
-      if (!("runid" in record)) break;
+      const card = rows.find(row => row.id === id);
+      if (!card) break;
+      const error = "runidassignerror" in record ? str(record.runidassignerror) ?? "" : card.error;
       // QuickEvent sends the same run once more after each readout.
-      const isReassigned = (row: CardRow) => row.id === id && !row.runMissing && row.run?.id !== (num(record.runid) || undefined);
-      if (!rows.some(isReassigned)) break;
-      return { rows: rows.map(row => isReassigned(row) ? { ...row, run: undefined, className: "", runMissing: true } : row), reload: false };
+      const isReassigned = "runid" in record && !card.runMissing && card.run?.id !== (num(record.runid) || undefined);
+      if (!isReassigned && error === card.error) break;
+      const changed: CardRow = isReassigned ? { ...card, error, run: undefined, className: "", runMissing: true } : { ...card, error };
+      return { rows: rows.map(row => row === card ? changed : row), reload: false };
     }
     case `runs ${SqlOperation.Update}`:
       return patchRuns(run => run.id === id, patchRunResult);
