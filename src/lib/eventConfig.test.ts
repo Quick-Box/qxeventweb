@@ -53,15 +53,12 @@ describe("parseEventConfig", () => {
     expect(config.stages.map(s => s.stageStart?.toISOString())).toEqual([undefined, "2026-06-02T10:00:00.000Z", undefined]);
   });
 
-  it("reads the radio codes of each stage without the finish ones", () => {
+  it("reads the station codes of each stage", () => {
     const config = parseEventConfig(configTable([
-      ["event.stageCount", null, "5", "int"],
-      ["stage.1.stationCodes", null, '{"radio":[101,45,901],"alt":{"131":31}}', "QVariantMap"],
-      ["stage.2.stationCodes", null, '{"start":[29]}', "QVariantMap"],
-      ["stage.3.stationCodes", null, "{", "QVariantMap"],
-      ["stage.4.stationCodes", null, "null", "QVariantMap"],
+      ["event.stageCount", null, "2", "int"],
+      ["stage.1.stationCodes", null, '{"radio":[45]}', "QVariantMap"],
     ]));
-    expect(config.stages.map(s => s.radioCodes)).toEqual([[45, 101], undefined, undefined, undefined, undefined]);
+    expect(config.stages.map(s => s.stationCodes?.radio)).toEqual([[45], []]);
   });
 
   it("uses defaults for missing values", () => {

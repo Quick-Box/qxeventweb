@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { SqlOperation, type RecChng } from "~/schema/rpc-sql-schema";
 import { applyRecChngToCards, cardReadout, formatDayTime, formatInterval, matchCourse, parseCardRows, parsePunches, RECENT_CARDS_LIMIT, siInterval, type CardRow, type ReadCard } from "./card";
+import { parseStationCodes } from "./stationCodes";
 
 describe("parsePunches", () => {
   it("parses the QuickEvent punches JSON", () => {
@@ -194,6 +195,11 @@ describe("matchCourse", () => {
     expect(matchCourse([31, 31], [31, 31])).toEqual([0, 1]);
   });
 
+  it("matches the alternative codes", () => {
+    expect(matchCourse([131, 32], [31, 32], { 131: 31 })).toEqual([0, 1]);
+    expect(matchCourse([131, 32], [31, 32], { 131: 33 })).toEqual([undefined, 1]);
+  });
+
   it("takes all controls missing without punches", () => {
     expect(matchCourse([], [31, 32])).toEqual([undefined, undefined]);
   });
@@ -228,6 +234,20 @@ describe("cardReadout course check", () => {
       ["", 60, true],
       ["Finish", undefined, false],
     ]);
+  });
+
+  it("accepts the alternative codes and the controls out of order", () => {
+    const codes = parseStationCodes('{"outOfOrder":[40],"alt":{"50":33}}');
+    const readout = cardReadout(card, undefined, [31, 33, 40, 32], codes);
+    expect(readout.courseOk).toBe(true);
+    expect(readout.lines.map(line => [line.label, line.code, line.missing, line.outOfOrder])).toEqual([
+      ["1", 31, undefined, undefined],
+      ["2", 33, undefined, undefined],
+      ["3", 40, true, true],
+      ["4", 32, undefined, undefined],
+      ["Finish", undefined, undefined, undefined],
+    ]);
+    expect(cardReadout(card, undefined, [31, 41, 40, 32], codes).courseOk).toBe(false);
   });
 
   it("is not checked without the course", () => {

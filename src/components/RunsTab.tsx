@@ -133,7 +133,7 @@ export default function RunsTab(props: {
   const [cardTarget, setCardTarget] = createSignal<CardTarget | undefined>(undefined);
   const showCard = (row: RunRow) => setCardTarget(runCardTarget(row, {
     className: classDef()?.name, stage: workingStage(), stageCount: props.eventConfig().stageCount,
-    stageStart: props.eventConfig().stages[(workingStage() ?? 0) - 1]?.stageStart,
+    stageConfig: props.eventConfig().stages[(workingStage() ?? 0) - 1],
   }));
 
   const columns: TableColumn<RunRow>[] = [
@@ -307,6 +307,7 @@ export default function RunsTab(props: {
           stageId={newRun()?.stageId ?? workingStage() ?? 1}
           stageCount={newRun()?.stageCount ?? props.eventConfig().stageCount}
           stageStart={stageId => props.eventConfig().stages[stageId - 1]?.stageStart}
+          stationCodes={stageId => props.eventConfig().stages[stageId - 1]?.stationCodes}
           startSlots={startSlots()}
           rentedCards={rentedCards()}
           onClose={() => {

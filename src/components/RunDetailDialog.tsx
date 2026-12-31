@@ -20,6 +20,7 @@ import { runStatus } from "~/lib/results";
 import { applyRunEdit, dropChangedEdits, NEW_RUN_ROW, RUN_EDIT_FLAGS, runFieldText, type NewRunTarget, type RunChange, type RunEdit, type RunEditFlag, type RunEditResult, type RunTextField } from "~/lib/runEdit";
 import { CARD_FLAGS, cardRentStatus, type RunRow } from "~/lib/runs";
 import { isRecordEmpty } from "~/lib/utils";
+import type { StationCodes } from "~/lib/stationCodes";
 
 const FLAG_LABELS: Record<RunEditFlag, string> = {
   isrunning: "Running",
@@ -70,6 +71,7 @@ export default function RunDetailDialog(props: {
   stageId: number;
   stageCount: number;
   stageStart: (stageId: number) => Date | undefined;
+  stationCodes: (stageId: number) => StationCodes | undefined;
   /** Free start times of the class in `stageId` in msec since the stage start, the start is typed in when undefined. */
   startSlots: number[] | undefined;
   /** SI numbers in the event's table of rented cards. */
@@ -401,6 +403,7 @@ export default function RunDetailDialog(props: {
                 title: [fullName(result()?.row.lastname, result()?.row.firstname), stages().length > 1 ? `Stage ${p.stageId}` : ""].filter(t => t).join(", "),
                 className: props.className,
                 runStart: startDayTime(p.row.starttimems, props.stageStart(p.stageId)),
+                stationCodes: props.stationCodes(p.stageId),
               })}
             >
               Show card

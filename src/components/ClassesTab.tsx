@@ -7,6 +7,7 @@ import { HamburgerMenu } from "~/components/ui/hamburger-menu";
 import { useWsClient } from "~/context/WsClient";
 import type { EventConfig } from "~/lib/eventConfig";
 import { createLiveRows } from "~/lib/reactive";
+import { radioControls } from "~/lib/stationCodes";
 import type { EventRecord } from "~/schema/event-record-schema";
 
 /** Overview of the working stage classes. */
@@ -74,7 +75,7 @@ export default function ClassesTab(props: {
         eventId={props.eventId}
         classes={classes}
         stageStart={stageConfig()?.stageStart}
-        radioCodes={stageConfig()?.radioCodes ?? []}
+        radioCodes={radioControls(stageConfig()?.stationCodes)}
       />
 
       <Show when={props.workingStage()}>

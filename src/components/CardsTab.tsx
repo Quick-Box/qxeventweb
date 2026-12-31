@@ -87,7 +87,8 @@ export default function CardsTab(props: {
   const [cardTarget, setCardTarget] = createSignal<CardTarget | undefined>(undefined);
   const showCard = (row: CardRow) => setCardTarget({
     ...runCardTarget(row.run ?? { id: undefined }, {
-      className: row.className || undefined, stage: props.workingStage(), stageCount: props.eventConfig().stageCount, stageStart: stageStart(),
+      className: row.className || undefined, stage: props.workingStage(), stageCount: props.eventConfig().stageCount,
+      stageConfig: props.eventConfig().stages[(props.workingStage() ?? 0) - 1],
     }),
     cardId: row.id,
   });

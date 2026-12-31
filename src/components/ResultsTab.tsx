@@ -81,7 +81,8 @@ export default function ResultsTab(props: {
 
   const [cardTarget, setCardTarget] = createSignal<CardTarget | undefined>(undefined);
   const showCard = (row: ResultRow) => setCardTarget(runCardTarget(row, {
-    className: classDef()?.name, stage: stage(), stageCount: props.eventConfig().stageCount, stageStart: stageStart(),
+    className: classDef()?.name, stage: stage(), stageCount: props.eventConfig().stageCount,
+    stageConfig: props.eventConfig().stages[(stage() ?? 0) - 1],
   }));
 
   const best = createMemo(() => bestTimems(results()));

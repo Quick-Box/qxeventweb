@@ -7,9 +7,19 @@ import { showToast } from "~/components/ui/toast";
 import { useAuth } from "~/context/AuthContext";
 import { useWsClient } from "~/context/WsClient";
 import { isEventOwner, type EventConfig } from "~/lib/eventConfig";
-import { applySettingsEdit, joinDateTime, settingsFieldText, splitDateTime, stageStartField, type SettingsEdit, type SettingsField } from "~/lib/eventSettings";
+import { applySettingsEdit, joinDateTime, settingsFieldText, splitDateTime, stageStartField, stationCodesField, type SettingsEdit, type SettingsField } from "~/lib/eventSettings";
 import { errorMessage } from "~/lib/reactive";
+import type { StationCodes } from "~/lib/stationCodes";
 import type { EventRecord } from "~/schema/event-record-schema";
+
+const STATION_CODE_FIELDS: { key: keyof StationCodes; label: string; placeholder?: string }[] = [
+  { key: "start", label: "Start stations" },
+  { key: "finish", label: "Finish stations" },
+  { key: "check", label: "Check stations" },
+  { key: "radio", label: "Radio controls" },
+  { key: "outOfOrder", label: "Controls out of order" },
+  { key: "alt", label: "Alternative codes", placeholder: "e.g. 131=31" },
+];
 
 /** Event config edited by the event owner, read only for the organizers. The fields not edited follow the live changes of the config. */
 export default function EventSettingsTab(props: {
@@ -62,7 +72,7 @@ export default function EventSettingsTab(props: {
     }
   };
 
-  const Field = (p: { field: SettingsField; label: string }) => (
+  const Field = (p: { field: SettingsField; label: string; placeholder?: string }) => (
     <TextField
       class="min-w-0"
       value={fieldText(p.field)}
@@ -71,7 +81,7 @@ export default function EventSettingsTab(props: {
       validationState={result().errors[p.field] ? "invalid" : "valid"}
     >
       <TextFieldLabel>{p.label}</TextFieldLabel>
-      <TextFieldInput type="text" autocomplete="off" />
+      <TextFieldInput type="text" autocomplete="off" placeholder={p.placeholder} />
       <TextFieldErrorMessage>{result().errors[p.field]}</TextFieldErrorMessage>
     </TextField>
   );
@@ -153,6 +163,27 @@ export default function EventSettingsTab(props: {
           </div>
           <For each={stages()}>{stage => <StageStartField stage={stage} />}</For>
         </div>
+      </div>
+
+      <div class="space-y-4">
+        <div>
+          <div class="font-medium">Station codes</div>
+          <div class="text-xs text-muted-foreground">
+            Codes separated by a comma. An alternative code is accepted instead of the control one, 131=31 means that 131 is punched instead of 31.
+          </div>
+        </div>
+        <For each={stages()}>
+          {stage => (
+            <fieldset class="min-w-0">
+              <legend class="mb-2 text-sm font-medium">Stage {stage}</legend>
+              <div class="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">
+                <For each={STATION_CODE_FIELDS}>
+                  {({ key, label, placeholder }) => <Field field={stationCodesField(stage, key)} label={label} placeholder={placeholder} />}
+                </For>
+              </div>
+            </fieldset>
+          )}
+        </For>
       </div>
 
       <Show when={isOwner()}>

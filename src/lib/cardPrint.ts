@@ -32,12 +32,12 @@ const STYLE = `
 `;
 
 function lineRow(line: CardLine): string {
-  const cls = line.finish ? "finish" : line.missing ? "missing" : line.extra ? "extra" : "";
+  const cls = line.finish ? "finish" : line.missing && !line.outOfOrder ? "missing" : line.extra ? "extra" : "";
   // The finish has no code, its label spans the column so it doesn't widen the narrow one of the numbers.
   const label = line.finish
     ? `<td colspan="2">${escapeHtml(line.label)}</td>`
     : `<td>${escapeHtml(line.label)}</td><td>${line.code ?? ""}</td>`;
-  const cells = [line.missing ? "missing" : line.time ?? "—", line.elapsed ?? "", line.split ?? ""];
+  const cells = [line.outOfOrder ? "not working" : line.missing ? "missing" : line.time ?? "—", line.elapsed ?? "", line.split ?? ""];
   return `
       <tr${cls ? ` class="${cls}"` : ""}>${label}${cells.map(cell => `<td>${escapeHtml(cell)}</td>`).join("")}</tr>`;
 }

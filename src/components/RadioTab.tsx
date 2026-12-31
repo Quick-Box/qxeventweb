@@ -13,6 +13,7 @@ import { createLiveRows, createThrottled } from "~/lib/reactive";
 import { normalizedRecChngRecord } from "~/lib/recChng";
 import { RUN_FLAGS } from "~/lib/results";
 import { compareOptional, formatStartTime } from "~/lib/runnerEntry";
+import { radioControls } from "~/lib/stationCodes";
 import { SqlOperation, type RecChng } from "~/schema/rpc-sql-schema";
 
 // Punches may arrive in bursts, the table is reloaded at most once per this time.
@@ -62,7 +63,7 @@ export default function RadioTab(props: {
   // The selected station may not be a radio one any more, or in another stage; the config is empty while it is loaded again.
   createEffect(() => {
     const config = stageConfig();
-    if (config && props.code !== undefined && !isFinishCode(props.code) && !config.radioCodes?.includes(props.code)) props.setCode(undefined);
+    if (config && props.code !== undefined && !isFinishCode(props.code) && !radioControls(config.stationCodes).includes(props.code)) props.setCode(undefined);
   });
 
   /** Whether the change is a new punch of another station than the selected one. */
@@ -174,7 +175,7 @@ export default function RadioTab(props: {
             >
               {/* `selected` instead of the select's value, the options may change after it is set. */}
               <option value="" selected={props.code === undefined}>All</option>
-              <For each={stageConfig()?.radioCodes}>{code => (
+              <For each={radioControls(stageConfig()?.stationCodes)}>{code => (
                 <option value={code.toString()} selected={code === props.code}>{formatCourseCode(code)}</option>
               )}</For>
               <option value={FINISH_PUNCH_CODE.toString()} selected={props.code === FINISH_PUNCH_CODE}>Finish</option>

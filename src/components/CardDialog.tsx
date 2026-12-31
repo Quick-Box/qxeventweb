@@ -6,9 +6,11 @@ import { showToast } from "~/components/ui/toast";
 import { ResultStatusBadge } from "~/components/ResultStatusBadge";
 import { cardReadout, type ReadCard } from "~/lib/card";
 import { cardPrintHtml } from "~/lib/cardPrint";
+import type { StageConfig } from "~/lib/eventConfig";
 import { printHtml } from "~/lib/printHtml";
 import { errorMessage } from "~/lib/reactive";
 import { fullName } from "~/lib/runnerEntry";
+import type { StationCodes } from "~/lib/stationCodes";
 
 /** The card to show, or the run to show the last card of. */
 export type CardTarget = {
@@ -21,6 +23,8 @@ export type CardTarget = {
   className: string | undefined;
   /** Start in seconds since midnight, used when the card has no start punch. */
   runStart: number | undefined;
+  /** Station codes of the run's stage, the card is checked with them. */
+  stationCodes: StationCodes | undefined;
 };
 
 /** Seconds since midnight of the run's start, undefined without the start or the stage start. */
@@ -33,14 +37,15 @@ export function startDayTime(starttimems: number | undefined, stageStart: Date |
 /** Card dialog target of a run in a table of a class in the stage, the stage is in the title with more stages. */
 export function runCardTarget(
   run: { id: number | undefined; lastname?: string; firstname?: string; starttimems?: number },
-  where: { className: string | undefined; stage: number | undefined; stageCount: number; stageStart: Date | undefined },
+  where: { className: string | undefined; stage: number | undefined; stageCount: number; stageConfig: StageConfig | undefined },
 ): CardTarget {
   return {
     runId: run.id,
     title: [fullName(run.lastname, run.firstname), where.stageCount > 1 && where.stage !== undefined ? `Stage ${where.stage}` : ""]
       .filter(t => t).join(", "),
     className: where.className,
-    runStart: startDayTime(run.starttimems, where.stageStart),
+    runStart: startDayTime(run.starttimems, where.stageConfig?.stageStart),
+    stationCodes: where.stageConfig?.stationCodes,
   };
 }
 
@@ -85,7 +90,7 @@ export default function CardDialog(props: { eventId: number; target: CardTarget 
         title: title(),
         className: shown()?.className,
         siid: card.siid,
-        readout: cardReadout(card, shown()?.runStart, courseCodes()),
+        readout: cardReadout(card, shown()?.runStart, courseCodes(), shown()?.stationCodes),
         footer: `Printed ${new Date().toLocaleString()}`,
       });
       await printHtml(html, title());
@@ -109,7 +114,7 @@ export default function CardDialog(props: { eventId: number; target: CardTarget 
           }
         >
           {(card) => {
-            const readout = () => cardReadout(card(), shown()?.runStart, courseCodes());
+            const readout = () => cardReadout(card(), shown()?.runStart, courseCodes(), shown()?.stationCodes);
             return (
               <div class="space-y-2">
                 <dl class="flex flex-wrap gap-x-6 gap-y-1 text-sm tabular-nums">
@@ -143,12 +148,12 @@ export default function CardDialog(props: { eventId: number; target: CardTarget 
                       <For each={readout().lines}>
                         {(line) => (
                           <tr
-                            class={line.finish ? "font-bold" : line.missing ? "text-error font-bold" : line.extra ? "text-warn italic" : undefined}
-                            title={line.missing ? "Course control not punched" : line.extra ? "Punch not on the course" : undefined}
+                            class={line.finish ? "font-bold" : line.outOfOrder ? "text-muted-foreground" : line.missing ? "text-error font-bold" : line.extra ? "text-warn italic" : undefined}
+                            title={line.outOfOrder ? "Course control out of order, it need not be punched" : line.missing ? "Course control not punched" : line.extra ? "Punch not on the course" : undefined}
                           >
                             <td>{line.label}</td>
                             <td class="text-right">{line.code ?? ""}</td>
-                            <td class="text-right">{line.missing ? "missing" : line.time ?? "—"}</td>
+                            <td class="text-right">{line.outOfOrder ? "not working" : line.missing ? "missing" : line.time ?? "—"}</td>
                             <td class="text-right">{line.elapsed ?? ""}</td>
                             <td class="text-right">{line.split ?? ""}</td>
                           </tr>

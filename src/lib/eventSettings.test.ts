@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { EventConfig } from "./eventConfig";
-import { applySettingsEdit, joinDateTime, settingsFieldText, splitDateTime, stageStartField } from "./eventSettings";
+import { parseStationCodes } from "./stationCodes";
+import { rpcMapToObject } from "./utils";
+import { applySettingsEdit, joinDateTime, settingsFieldText, splitDateTime, stageStartField, stationCodesField } from "./eventSettings";
 
 const config = (): EventConfig => ({
   name: "Spring Cup",
@@ -50,6 +52,27 @@ describe("applySettingsEdit", () => {
     expect(changes).toEqual([]);
     expect(Object.keys(errors).sort()).toEqual(["date", "name", "currentStage", stageStartField(1), stageStartField(2), "time"].sort());
     expect(applySettingsEdit(config(), { [stageStartField(1)]: "2017-06-02T10:00:00" }).errors[stageStartField(1)]).toBeDefined();
+  });
+
+  it("sends all the station codes of a changed stage", () => {
+    const withCodes = { ...config(), stages: [{ stationCodes: parseStationCodes('{"check":[5],"radio":[31,45]}') }, {}] };
+    expect(settingsFieldText(withCodes, stationCodesField(1, "radio"))).toBe("31, 45");
+    expect(settingsFieldText(withCodes, stationCodesField(2, "alt"))).toBe("");
+    const { changes, errors } = applySettingsEdit(withCodes, { [stationCodesField(1, "radio")]: "45 101", [stationCodesField(1, "alt")]: "131=31" });
+    expect(errors).toEqual({});
+    expect(changes.map(({ field, value }) => [field, rpcMapToObject(value)])).toEqual([
+      ["stages/1/stationCodes", { start: [], finish: [], check: [5], radio: [45, 101], outOfOrder: [], alt: { 131: 31 } }],
+    ]);
+    // the same codes written in another way
+    expect(applySettingsEdit(withCodes, { [stationCodesField(1, "radio")]: "45,31" })).toEqual({ changes: [], errors: {} });
+  });
+
+  it("does not send the station codes of a stage with an invalid one", () => {
+    const { changes, errors } = applySettingsEdit(config(), {
+      [stationCodesField(1, "radio")]: "31", [stationCodesField(1, "alt")]: "131", [stationCodesField(2, "finish")]: "x",
+    });
+    expect(changes).toEqual([]);
+    expect(Object.keys(errors)).toEqual([stationCodesField(1, "alt"), stationCodesField(2, "finish")]);
   });
 
   it("changes the current stage", () => {

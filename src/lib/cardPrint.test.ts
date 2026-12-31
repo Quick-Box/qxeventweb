@@ -12,6 +12,7 @@ describe("cardPrintHtml", () => {
       lines: [
         { label: "1", code: 31, time: "10:01:00", elapsed: "1:00", split: "1:00" },
         { label: "2", code: 32, missing: true },
+        { label: "3", code: 33, missing: true, outOfOrder: true },
         { label: "", code: 99, time: "10:03:00", elapsed: "3:00", extra: true },
         { label: "Finish", time: "10:05:00", elapsed: "5:00", split: "4:00", finish: true },
       ],
@@ -28,6 +29,7 @@ describe("cardPrintHtml", () => {
   it("prints the punches with the missing and extra ones marked", () => {
     expect(html).toContain("<tr><td>1</td><td>31</td><td>10:01:00</td><td>1:00</td><td>1:00</td></tr>");
     expect(html).toContain(`<tr class="missing"><td>2</td><td>32</td><td>missing</td><td></td><td></td></tr>`);
+    expect(html).toContain("<tr><td>3</td><td>33</td><td>not working</td>");
     expect(html).toContain(`<tr class="extra"><td></td><td>99</td>`);
     expect(html).toContain(`<tr class="finish"><td colspan="2">Finish</td><td>10:05:00</td>`);
   });
