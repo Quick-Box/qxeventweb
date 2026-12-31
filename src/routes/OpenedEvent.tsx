@@ -2,7 +2,9 @@ import { Show, createEffect, createMemo, createSignal, on } from "solid-js";
 import { useAuth } from "~/context/AuthContext";
 import { eventName, eventPlace, isEventOrganizer, isEventSpeaker } from "~/lib/eventConfig";
 import type { ClassDef } from "~/lib/classDef";
+import { useWsClient } from "~/context/WsClient";
 import { createOpenedEvent } from "~/stores/openedEvent";
+import { createReceiptPrinter } from "~/stores/receiptPrinter";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "~/components/ui/tabs";
 import { StageControl } from "~/components/StageControl";
 import EventInfoTab from "~/components/EventInfoTab";
@@ -22,6 +24,15 @@ const OpenedEvent = (props: EventProps) => {
   // Derived from the route param, so navigating to another event reloads instead of keeping the old one.
   const eventId = () => parseInt(props.event_id_str);
   const { eventConfig, eventRecord, workingStage, setWorkingStage, loading, error, queuedLateEntries, reloadQueuedLateEntries, onRecchng } = createOpenedEvent(eventId);
+  const { status } = useWsClient();
+  // Here and not in the Cards tab, so the receipts are printed whichever tab is open.
+  createReceiptPrinter({
+    eventId,
+    ready: () => status() === "Connected" && !loading() && !error() && eventRecord()?.id === eventId(),
+    eventConfig,
+    eventRecord,
+    onRecchng,
+  });
   const [activeTab, setActiveTab] = createSignal("start");
   // Kept here, so the choices survive switching the main tabs.
   const [organizeTab, setOrganizeTab] = createSignal("runs");

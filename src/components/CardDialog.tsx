@@ -4,9 +4,9 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "
 import { useQxEventApi } from "~/api/qxeventApi";
 import { showToast } from "~/components/ui/toast";
 import { ResultStatusBadge } from "~/components/ResultStatusBadge";
-import { cardReadout, type ReadCard } from "~/lib/card";
+import { cardReadout, type CardRow, type ReadCard } from "~/lib/card";
 import { cardPrintHtml } from "~/lib/cardPrint";
-import type { StageConfig } from "~/lib/eventConfig";
+import type { EventConfig, StageConfig } from "~/lib/eventConfig";
 import { printHtml } from "~/lib/printHtml";
 import { errorMessage } from "~/lib/reactive";
 import { fullName } from "~/lib/runnerEntry";
@@ -49,6 +49,31 @@ export function runCardTarget(
   };
 }
 
+/** Card dialog target of a card read out in the stage. */
+export function cardRowTarget(row: CardRow, stage: number | undefined, eventConfig: EventConfig): CardTarget {
+  return {
+    ...runCardTarget(row.run ?? { id: undefined }, {
+      className: row.className || undefined, stage, stageCount: eventConfig.stageCount, stageConfig: eventConfig.stages[(stage ?? 0) - 1],
+    }),
+    cardId: row.id,
+  };
+}
+
+const cardTitle = (target: CardTarget | undefined) => `Card${target?.title ? ` – ${target.title}` : ""}`;
+
+/** Prints the receipt of the card, checked against the course when `courseCodes` are set. */
+export function printCard(target: CardTarget, card: ReadCard, courseCodes: number[] | undefined): Promise<void> {
+  const title = cardTitle(target);
+  const html = cardPrintHtml({
+    title,
+    className: target.className,
+    siid: card.siid,
+    readout: cardReadout(card, target.runStart, courseCodes, target.stationCodes),
+    footer: `Printed ${new Date().toLocaleString()}`,
+  });
+  return printHtml(html, title);
+}
+
 /** Readout of the SI card, open while `target` is set; the card is loaded on opening. */
 export default function CardDialog(props: { eventId: number; target: CardTarget | undefined; onClose: () => void }) {
   const api = useQxEventApi();
@@ -82,18 +107,13 @@ export default function CardDialog(props: { eventId: number; target: CardTarget 
       .finally(() => { if (req === request) setLoading(false); });
   }));
 
-  const title = () => `Card${shown()?.title ? ` – ${shown()?.title}` : ""}`;
+  const title = () => cardTitle(shown());
 
   const print = async (card: ReadCard) => {
+    const target = shown();
+    if (!target) return;
     try {
-      const html = cardPrintHtml({
-        title: title(),
-        className: shown()?.className,
-        siid: card.siid,
-        readout: cardReadout(card, shown()?.runStart, courseCodes(), shown()?.stationCodes),
-        footer: `Printed ${new Date().toLocaleString()}`,
-      });
-      await printHtml(html, title());
+      await printCard(target, card, courseCodes());
     } catch (error) {
       showToast({ title: "Print card error", description: errorMessage(error), variant: "destructive" });
     }

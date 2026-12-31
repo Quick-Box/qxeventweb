@@ -1,6 +1,7 @@
 import { createEffect, createSignal, on, Show } from "solid-js";
 import { useQxEventApi } from "~/api/qxeventApi";
-import CardDialog, { runCardTarget, startDayTime, type CardTarget } from "~/components/CardDialog";
+import AutoPrintSwitch from "~/components/AutoPrintSwitch";
+import CardDialog, { cardRowTarget, startDayTime, type CardTarget } from "~/components/CardDialog";
 import { ResultStatusBadge } from "~/components/ResultStatusBadge";
 import { StageSelect } from "~/components/StageSelect";
 import { HamburgerMenu } from "~/components/ui/hamburger-menu";
@@ -12,7 +13,9 @@ import type { EventConfig } from "~/lib/eventConfig";
 import { createDebounced, createLiveRows, createThrottled } from "~/lib/reactive";
 import { formatResultTime, isFinished, runStatus } from "~/lib/results";
 import { compareOptional, fullName } from "~/lib/runnerEntry";
+import type { EventRecord } from "~/schema/event-record-schema";
 import type { RecChng } from "~/schema/rpc-sql-schema";
+import { canAutoPrint } from "~/stores/receiptPrinter";
 
 // Most changes are applied to the rows, the other ones reload the table at most once per this time.
 const RELOAD_INTERVAL_MS = 1000;
@@ -24,6 +27,7 @@ const RUN_LOAD_DELAY_MS = 500;
 export default function CardsTab(props: {
   eventId: number;
   eventConfig: () => EventConfig;
+  eventRecord: () => EventRecord | undefined;
   workingStage: () => number | undefined;
   setWorkingStage: (stage: number) => void;
   onRecchng: Listen<RecChng>;
@@ -85,13 +89,7 @@ export default function CardsTab(props: {
   const cardStatus = (row: CardRow) => row.run && runStatus(row.run);
 
   const [cardTarget, setCardTarget] = createSignal<CardTarget | undefined>(undefined);
-  const showCard = (row: CardRow) => setCardTarget({
-    ...runCardTarget(row.run ?? { id: undefined }, {
-      className: row.className || undefined, stage: props.workingStage(), stageCount: props.eventConfig().stageCount,
-      stageConfig: props.eventConfig().stages[(props.workingStage() ?? 0) - 1],
-    }),
-    cardId: row.id,
-  });
+  const showCard = (row: CardRow) => setCardTarget(cardRowTarget(row, props.workingStage(), props.eventConfig()));
 
   const columns: TableColumn<CardRow>[] = [
     {
@@ -169,13 +167,16 @@ export default function CardsTab(props: {
 
   return (
     <div class="w-full space-y-4">
-      <div class="flex items-center justify-between">
+      <div class="flex items-center justify-between gap-4">
         <StageSelect
           stage={props.workingStage()}
           stageCount={props.eventConfig().stageCount}
           onChange={props.setWorkingStage}
           disabled={status() !== "Connected"}
         />
+        <Show when={canAutoPrint(props.eventRecord())}>
+          <AutoPrintSwitch eventId={props.eventId} />
+        </Show>
         <HamburgerMenu
           items={[
             {

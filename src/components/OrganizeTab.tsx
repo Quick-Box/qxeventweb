@@ -53,6 +53,7 @@ export default function OrganizeTab(props: {
         <CardsTab
           eventId={props.eventId}
           eventConfig={props.eventConfig}
+          eventRecord={props.eventRecord}
           workingStage={props.workingStage}
           setWorkingStage={props.setWorkingStage}
           onRecchng={props.onRecchng}
