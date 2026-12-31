@@ -176,7 +176,7 @@ export default function EventSettingsTab(props: {
           {stage => (
             <fieldset class="min-w-0">
               <legend class="mb-2 text-sm font-medium">Stage {stage}</legend>
-              <div class="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">
+              <div class="grid grid-cols-[repeat(auto-fill,10rem)] gap-x-4 gap-y-3">
                 <For each={STATION_CODE_FIELDS}>
                   {({ key, label, placeholder }) => <Field field={stationCodesField(stage, key)} label={label} placeholder={placeholder} />}
                 </For>
