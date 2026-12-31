@@ -3,7 +3,7 @@ import { useQxEventApi } from "~/api/qxeventApi";
 import { useWsClient } from "~/context/WsClient";
 import { Dialog, DialogContent } from "~/components/ui/dialog";
 import { Table, type TableColumn } from "~/components/ui/table";
-import { numberCourseCodes, type ClassOverview, type CourseControl } from "~/lib/classDef";
+import { numberCourseCodes, type ClassOverview } from "~/lib/classDef";
 import { createLiveRows, type LiveRows } from "~/lib/reactive";
 import { compareOptional, formatStartTime } from "~/lib/runnerEntry";
 
@@ -17,6 +17,8 @@ export default function ClassesOverview(props: {
   eventId: number;
   classes: LiveRows<ClassOverview>;
   stageStart: Date | undefined;
+  /** Radio controls of the stage. */
+  radioCodes: number[];
 }) {
   const api = useQxEventApi();
   const { status } = useWsClient();
@@ -137,7 +139,7 @@ export default function ClassesOverview(props: {
         {/* Sticky, so the course codes stay visible next to a long class list. */}
         <div class="hidden sm:flex flex-col gap-2 p-2 rounded-md table-border w-44 shrink-0 min-h-0 sticky top-2 self-start max-h-[calc(100dvh_-_1rem)]">
           <Show when={selected()} fallback={<div class="text-sm text-muted-foreground">Click a class to see its course codes.</div>}>
-            {row => <CourseCodes classDef={row()} codes={courseCodes} />}
+            {row => <CourseCodes classDef={row()} codes={courseCodes} radioCodes={props.radioCodes} />}
           </Show>
         </div>
       </div>
@@ -145,7 +147,7 @@ export default function ClassesOverview(props: {
       <Dialog open={codesOpen() && !desktop() && selected() !== undefined} onOpenChange={open => { if (!open) setCodesOpen(false); }}>
         <DialogContent class="max-w-xs">
           <Show when={selected()}>
-            {row => <CourseCodes classDef={row()} codes={courseCodes} />}
+            {row => <CourseCodes classDef={row()} codes={courseCodes} radioCodes={props.radioCodes} />}
           </Show>
         </DialogContent>
       </Dialog>
@@ -164,7 +166,7 @@ function createMediaQuery(query: string): () => boolean {
 }
 
 /** Class course with its codes, the controls numbered and the radio ones marked. */
-function CourseCodes(props: { classDef: ClassOverview; codes: LiveRows<CourseControl> }) {
+function CourseCodes(props: { classDef: ClassOverview; codes: LiveRows<number>; radioCodes: number[] }) {
   return (
     <>
       <div class="font-medium">
@@ -189,7 +191,7 @@ function CourseCodes(props: { classDef: ClassOverview; codes: LiveRows<CourseCon
                       <tr>
                         <td class="pr-3 text-right text-muted-foreground">{code.seq ?? ""}</td>
                         <td>{code.label}</td>
-                        <td class="pl-3 text-center">{code.radio ? "✅" : ""}</td>
+                        <td class="pl-3 text-center">{props.radioCodes.includes(code.code) ? "✅" : ""}</td>
                       </tr>
                     )}
                   </For>

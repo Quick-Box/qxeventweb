@@ -53,9 +53,9 @@ export function classOverviewsQuery(stage: number): string {
     ORDER BY classes.name`;
 }
 
-/** Codes of the course in their order, including the start and finish ones; see `parseCourseControls`. */
+/** Codes of the course in their order, including the start and finish ones; see `parseCourseCodes`. */
 export function courseCodesQuery(courseId: number): string {
-  return `SELECT codes.code, codes.radio
+  return `SELECT codes.code
     FROM coursecodes
     INNER JOIN codes ON codes.id = coursecodes.codeId
     WHERE coursecodes.courseId = ${sqlInt(courseId)}
@@ -73,9 +73,6 @@ export function runCourseCodesQuery(runId: number): string {
     WHERE runs.id = ${sqlInt(runId)}
     ORDER BY coursecodes.position`;
 }
-
-/** Codes of the radio stations without the finish ones, see `parseCourseCodes`. */
-export const RADIO_CODES_QUERY = `SELECT DISTINCT code FROM codes WHERE radio AND code < ${FINISH_PUNCH_CODE} ORDER BY code`;
 
 const RECENT_PUNCHES_LIMIT = 100;
 

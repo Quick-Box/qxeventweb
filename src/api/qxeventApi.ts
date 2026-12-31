@@ -8,7 +8,7 @@ import { createSqlTable } from "~/lib/SqlTable";
 import { makeMapRecursive, rpcMapToObject } from "~/lib/utils";
 import { parseEventConfig, type EventConfig } from "~/lib/eventConfig";
 import type { SettingsChange } from "~/lib/eventSettings";
-import { parseClassDefs, parseClassOverviews, parseCourseCodes, parseCourseControls, type ClassDef, type ClassOverview, type CourseControl } from "~/lib/classDef";
+import { parseClassDefs, parseClassOverviews, parseCourseCodes, type ClassDef, type ClassOverview } from "~/lib/classDef";
 import { ImportCoursesResultSchema, type ImportCoursesResult } from "~/lib/courseImport";
 import { optionalNumber, parseClassResultRows, parseResultRows, rankResults, type ResultRow } from "~/lib/results";
 import { deleteCompetitorRpcParams, insertCompetitorRpcParams, insertCompetitorRunsRpcParams, saveCompetitorRunsRpcParams, swapStartsRpcParams, updateRunRpcParams, type RunChange } from "~/lib/runEdit";
@@ -30,7 +30,7 @@ import {
   type EventRecord,
   type EventTableRecord,
 } from "~/schema/event-record-schema";
-import { CONFIG_QUERY, RADIO_CODES_QUERY, RENTED_CARDS_QUERY, cardQuery, classNamesQuery, classOverviewsQuery, classRunsQuery, courseCodesQuery, classesQuery, competitorRunIdsQuery, competitorRunsQuery, lateEntriesQuery, recentCardsQuery, recentPunchesQuery, registrationQuery, resultsQuery, runCardQuery, runCourseCodesQuery, runInfosQuery, runsQuery, searchRegistrationsQuery, stageResultsQuery } from "./sql";
+import { CONFIG_QUERY, RENTED_CARDS_QUERY, cardQuery, classNamesQuery, classOverviewsQuery, classRunsQuery, courseCodesQuery, classesQuery, competitorRunIdsQuery, competitorRunsQuery, lateEntriesQuery, recentCardsQuery, recentPunchesQuery, registrationQuery, resultsQuery, runCardQuery, runCourseCodesQuery, runInfosQuery, runsQuery, searchRegistrationsQuery, stageResultsQuery } from "./sql";
 
 /** Parses the `eventRecord` result or the `eventRecordChng` signal param. */
 export function parseEventRecord(value: unknown): EventRecord {
@@ -151,9 +151,9 @@ export function useQxEventApi() {
     listClassOverviews: async (eventId: number, stage: number): Promise<ClassOverview[]> =>
       parseClassOverviews(await query(eventId, classOverviewsQuery(stage))),
 
-    /** Course codes with their radio flags in their order, see `courseCodesQuery`. */
-    listCourseCodes: async (eventId: number, courseId: number): Promise<CourseControl[]> =>
-      parseCourseControls(await query(eventId, courseCodesQuery(courseId))),
+    /** Course codes in their order, see `courseCodesQuery`. */
+    listCourseCodes: async (eventId: number, courseId: number): Promise<number[]> =>
+      parseCourseCodes(await query(eventId, courseCodesQuery(courseId))),
 
     /** Replaces the courses of the stage with those of the IOF XML 3.0 `CourseData`. For organizers only, in Master DB mode. */
     importCourses: async (eventId: number, stage: number, iofXml: string): Promise<ImportCoursesResult> =>
@@ -162,10 +162,6 @@ export function useQxEventApi() {
     /** Like `importCourses`, but from the courses TXT exported by OCAD. */
     importCoursesTxt: async (eventId: number, stage: number, txt: string): Promise<ImportCoursesResult> =>
       parse(ImportCoursesResultSchema, rpcMapToObject(await call(config.eventApiPath(eventId), "importCoursesOcadTxt", makeMapRecursive({ stage_id: stage, txt })))),
-
-    /** Codes marked as radio without the finish ones, in ascending order. */
-    listRadioCodes: async (eventId: number): Promise<number[]> =>
-      parseCourseCodes(await query(eventId, RADIO_CODES_QUERY)),
 
     /** Last received punches of the stage, newest first; only those of the station and class when set, see `recentPunchesQuery`. */
     listRecentPunches: async (eventId: number, stage: number, filter: { code?: number; classId?: number } = {}): Promise<PunchRow[]> =>

@@ -35,9 +35,9 @@ export default function ClassesTab(props: {
     load: ({ eventId, stage }) => api.listClassOverviews(eventId, stage),
   });
 
-  const stageStart = () => {
+  const stageConfig = () => {
     const stage = props.workingStage();
-    return stage === undefined ? undefined : props.eventConfig().stages[stage - 1]?.stageStart;
+    return stage === undefined ? undefined : props.eventConfig().stages[stage - 1];
   };
 
   return (
@@ -73,7 +73,8 @@ export default function ClassesTab(props: {
       <ClassesOverview
         eventId={props.eventId}
         classes={classes}
-        stageStart={stageStart()}
+        stageStart={stageConfig()?.stageStart}
+        radioCodes={stageConfig()?.radioCodes ?? []}
       />
 
       <Show when={props.workingStage()}>

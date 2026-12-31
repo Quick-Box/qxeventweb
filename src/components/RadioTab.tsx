@@ -4,13 +4,12 @@ import { ClassSelector } from "~/components/ClassSelector";
 import { StageSelect } from "~/components/StageSelect";
 import { HamburgerMenu } from "~/components/ui/hamburger-menu";
 import { Table, type TableColumn } from "~/components/ui/table";
-import { showToast } from "~/components/ui/toast";
 import { useWsClient } from "~/context/WsClient";
 import { FINISH_PUNCH_CODE, formatCourseCode, isFinishCode, type ClassDef } from "~/lib/classDef";
 import type { Listen } from "~/lib/emitter";
 import type { EventConfig } from "~/lib/eventConfig";
 import { formatPunchRunTime, type PunchRow } from "~/lib/punch";
-import { createLiveRows, createThrottled, errorMessage } from "~/lib/reactive";
+import { createLiveRows, createThrottled } from "~/lib/reactive";
 import { normalizedRecChngRecord } from "~/lib/recChng";
 import { RUN_FLAGS } from "~/lib/results";
 import { compareOptional, formatStartTime } from "~/lib/runnerEntry";
@@ -56,16 +55,15 @@ export default function RadioTab(props: {
   // The rows stay shown during a reload, so those of another stage, station, class or event have to be dropped.
   createEffect(on(() => [props.eventId, props.workingStage(), props.code, classId()], () => punches.setRows([]), { defer: true }));
 
-  const radioCodes = createLiveRows({
-    args: () => status() === "Connected" ? { eventId: props.eventId } : undefined,
-    load: ({ eventId }) => api.listRadioCodes(eventId),
-    // The selected station may not be a radio one any more.
-    onLoaded: codes => {
-      if (props.code !== undefined && !isFinishCode(props.code) && !codes.includes(props.code)) props.setCode(undefined);
-    },
-    onError: error => showToast({ title: "Load radio codes error", description: errorMessage(error), variant: "destructive" }),
+  const stageConfig = () => {
+    const stage = props.workingStage();
+    return stage === undefined ? undefined : props.eventConfig().stages[stage - 1];
+  };
+  // The selected station may not be a radio one any more, or in another stage; the config is empty while it is loaded again.
+  createEffect(() => {
+    const config = stageConfig();
+    if (config && props.code !== undefined && !isFinishCode(props.code) && !config.radioCodes?.includes(props.code)) props.setCode(undefined);
   });
-  const scheduleCodesReload = createThrottled(radioCodes.reload, RELOAD_INTERVAL_MS);
 
   /** Whether the change is a new punch of another station than the selected one. */
   const isOtherStationPunch = (recchng: RecChng) => {
@@ -84,20 +82,14 @@ export default function RadioTab(props: {
   const scheduleReload = createThrottled(punches.reload, RELOAD_INTERVAL_MS);
   props.onRecchng(recchng => {
     const table = recchng.table.toLowerCase();
-    if (table === "codes") scheduleCodesReload();
     if (PUNCH_TABLES.includes(table) && !isOtherStationPunch(recchng) || isRunnerChange(recchng)) scheduleReload();
   });
-
-  const stageStart = () => {
-    const stage = props.workingStage();
-    return stage === undefined ? undefined : props.eventConfig().stages[stage - 1]?.stageStart;
-  };
 
   const columns: TableColumn<PunchRow>[] = [
     {
       key: "timems",
       header: "Time",
-      cell: row => formatStartTime(row.timems, stageStart()),
+      cell: row => formatStartTime(row.timems, stageConfig()?.stageStart),
       sortFn: (a, b) => compareOptional(a.timems, b.timems),
       width: "100px",
     },
@@ -180,9 +172,9 @@ export default function RadioTab(props: {
               disabled={status() !== "Connected"}
               class="rounded-md border border-border bg-input px-3 py-2 text-sm"
             >
-              {/* `selected` instead of the select's value, the options are loaded after it is set. */}
+              {/* `selected` instead of the select's value, the options may change after it is set. */}
               <option value="" selected={props.code === undefined}>All</option>
-              <For each={radioCodes.rows()}>{code => (
+              <For each={stageConfig()?.radioCodes}>{code => (
                 <option value={code.toString()} selected={code === props.code}>{formatCourseCode(code)}</option>
               )}</For>
               <option value={FINISH_PUNCH_CODE.toString()} selected={props.code === FINISH_PUNCH_CODE}>Finish</option>
@@ -193,10 +185,7 @@ export default function RadioTab(props: {
           items={[
             {
               label: punches.loading() ? "Loading..." : "Refresh",
-              onClick: () => {
-                punches.reload();
-                radioCodes.reload();
-              },
+              onClick: punches.reload,
               disabled: punches.loading() || props.workingStage() === undefined || status() !== "Connected",
             },
           ]}

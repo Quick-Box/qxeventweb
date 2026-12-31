@@ -1,9 +1,26 @@
 import type { RpcValue } from "libshv-js";
+import { isFinishCode } from "~/lib/classDef";
 import { createSqlTable, type TableCell } from "~/lib/SqlTable";
 import type { EventRecord } from "~/schema/event-record-schema";
 
 export type StageConfig = {
   stageStart?: Date;
+  /** Controls sending the punches online, in ascending order; undefined when none are set. */
+  radioCodes?: number[];
+}
+
+/** Radio controls of QuickEvent's `StationCodes` JSON, the finish ones are left out; undefined when there are none. */
+function parseRadioCodes(stationCodes: string | undefined): number[] | undefined {
+  if (!stationCodes) return undefined;
+  try {
+    const radio: unknown = JSON.parse(stationCodes)?.radio;
+    if (!Array.isArray(radio)) return undefined;
+    const codes = new Set(radio.map(Number).filter(code => Number.isInteger(code) && code > 0 && !isFinishCode(code)));
+    return codes.size > 0 ? [...codes].sort((a, b) => a - b) : undefined;
+  } catch (e) {
+    console.warn("Invalid station codes in the event config:", stationCodes, e);
+    return undefined;
+  }
 }
 
 export class EventConfig {
@@ -103,6 +120,7 @@ export function parseEventConfig(configTable: RpcValue): EventConfig {
   const currentStage = Math.min(stageCount, Math.max(1, int("event.currentStageId") ?? 1));
   const stages: StageConfig[] = Array.from({ length: stageCount }, (_, i) => ({
     stageStart: parseDate(values.get(`stage.${i + 1}.startDateTime`)),
+    radioCodes: parseRadioCodes(text(`stage.${i + 1}.stationCodes`)),
   }));
 
   return {
