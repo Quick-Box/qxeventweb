@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { claimWait, printClaimed, type CardMark } from "./receiptClaim";
 
 /** Card in a DB shared by the printers. */
@@ -25,6 +25,9 @@ describe("claimWait", () => {
 });
 
 describe("printClaimed", () => {
+  beforeEach(() => { vi.useFakeTimers({ shouldAdvanceTime: true, advanceTimeDelta: 500 }); });
+  afterEach(() => { vi.useRealTimers(); });
+
   it("prints the card by one of the printers only", async () => {
     const { db, mark } = card();
     const print = vi.fn(async () => {});
@@ -39,6 +42,15 @@ describe("printClaimed", () => {
     const lost: CardMark = { ...mark, set: async (...args) => { await mark.set(...args); throw new Error("timeout"); } };
     expect(await printClaimed(lost, 1, print)).toBe(true);
     expect([print.mock.calls.length, db.printer]).toEqual([1, 1]);
+  });
+
+  it("waits for the mark of another printer to get to the replica", async () => {
+    const { mark } = card(2);
+    const print = vi.fn(async () => {});
+    const read = vi.fn(mark.read).mockResolvedValueOnce({}).mockResolvedValueOnce({});
+    expect(await printClaimed({ ...mark, read }, 1, print)).toBe(false);
+    expect(read).toHaveBeenCalledTimes(3);
+    expect(print).not.toHaveBeenCalled();
   });
 
   it("does not print again a card printed by this window", async () => {

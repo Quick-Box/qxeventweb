@@ -167,6 +167,6 @@ describe("dropChangedEdits", () => {
 describe("setCardPrinterRpcParams", () => {
   it("claims a card not printed yet only", () => {
     expect(toCpon(setCardPrinterRpcParams(7, 5, undefined))).toBe(
-      '{"commands":[{"Update":{"table":"cards","id":7,"record":{"printerConnectionId":5},"expected":{"printerConnectionId":null}}}]}');
+      '{"commands":[{"Update":{"table":"cards","id":7,"record":{"printerconnectionid":5},"expected":{"printerconnectionid":null}}}]}');
   });
 });

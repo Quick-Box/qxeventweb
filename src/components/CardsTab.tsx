@@ -17,7 +17,7 @@ import { formatResultTime, isFinished, runStatus } from "~/lib/results";
 import { compareOptional, fullName } from "~/lib/runnerEntry";
 import type { EventRecord } from "~/schema/event-record-schema";
 import type { RecChng } from "~/schema/rpc-sql-schema";
-import { canAutoPrint, useReceiptPrint } from "~/stores/receiptPrinter";
+import { canAutoPrint, isReplica, useReceiptPrint } from "~/stores/receiptPrinter";
 
 // Most changes are applied to the rows, the other ones reload the table at most once per this time.
 const RELOAD_INTERVAL_MS = 1000;
@@ -196,7 +196,7 @@ export default function CardsTab(props: {
           disabled={status() !== "Connected"}
         />
         <Show when={canPrintNew()}>
-          <AutoPrintSwitch eventId={props.eventId} />
+          <AutoPrintSwitch eventId={props.eventId} isReplica={isReplica(props.eventRecord())} />
         </Show>
         <HamburgerMenu
           items={[

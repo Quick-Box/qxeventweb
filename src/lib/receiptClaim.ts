@@ -22,6 +22,10 @@ export type CardMark = {
   isClaimedHere: () => boolean;
 };
 
+// The mark gets to the event DB in qxeventd with a delay in Replica DB mode, so it is waited for.
+const READ_COUNT = 7;
+const READ_INTERVAL_MS = 300;
+
 /** Marks the card as printed by `printer`. @returns false when it is printed already or deleted */
 export async function claimCard(mark: CardMark, printer: number): Promise<boolean> {
   try {
@@ -29,9 +33,13 @@ export async function claimCard(mark: CardMark, printer: number): Promise<boolea
     return true;
   } catch (error) {
     // The claim is refused, or its response is lost and the card is ours, unless we know about it.
-    const card = await mark.read();
-    if (card && card.printer === undefined) throw error;
-    return card?.printer === printer && !mark.isClaimedHere();
+    for (let i = 0; i < READ_COUNT; i++) {
+      if (i > 0) await new Promise(resolve => setTimeout(resolve, READ_INTERVAL_MS));
+      const card = await mark.read();
+      if (!card) return false;
+      if (card.printer !== undefined) return card.printer === printer && !mark.isClaimedHere();
+    }
+    throw error;
   }
 }
 

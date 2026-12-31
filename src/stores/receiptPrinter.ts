@@ -16,11 +16,15 @@ import type { RecChng } from "~/schema/rpc-sql-schema";
  */
 export const [autoPrintEvent, setAutoPrintEvent] = createSignal<number | undefined>(undefined);
 
-/**
- * Receipts are printed in Master DB mode only, qxeventd saves the read card with its run and result at once there.
- * In the other modes the cards are processed by QuickEvent, which prints the receipts itself.
- */
-export const canAutoPrint = (eventRecord: Pick<EventRecord, "db_mode"> | undefined): boolean => eventRecord?.db_mode === "Master";
+/** The printed cards are marked in the event DB, it can be changed in these modes only, in QuickEvent in the Replica one. */
+export const canAutoPrint = (eventRecord: Pick<EventRecord, "db_mode"> | undefined): boolean => eventRecord?.db_mode === "Master" || isReplica(eventRecord);
+
+/** QuickEvent processes the cards and it can print the receipts too. */
+export const isReplica = (eventRecord: Pick<EventRecord, "db_mode"> | undefined): boolean => eventRecord?.db_mode === "Replica";
+
+// QuickEvent saves the card first and it assigns the run as the last change, when the result is complete.
+const RUN_WAIT_MS = 2000;
+const RUN_CHECK_INTERVAL_MS = 200;
 
 /** Marks the cards printed by this window in `cards.printerConnectionId`, as the DB connection ID does in QuickEvent. */
 const PRINTER_ID = 1 + Math.floor(Math.random() * 0x7ffffffe);
@@ -29,7 +33,7 @@ const PRINTER_ID = 1 + Math.floor(Math.random() * 0x7ffffffe);
 const claimedHere = new Set<string>();
 const cardKey = (eventId: number, cardId: number) => `${eventId}/${cardId}`;
 
-/** Printing of receipts by more browsers, each card is printed by one of them. For Master DB mode only. Has to be called in a component. */
+/** Printing of receipts by more browsers, each card is printed by one of them. See `canAutoPrint`. Has to be called in a component. */
 export function useReceiptPrint() {
   const api = useQxEventApi();
 
@@ -98,6 +102,16 @@ export function createReceiptPrinter(options: {
     if (record && !canAutoPrint(record)) setAutoPrintEvent(undefined);
   });
 
+  /** The card with its run, or without it when none is assigned in time. */
+  const waitForRun = async ({ eventId, stage }: ReceiptSource, row: CardRow): Promise<CardRow> => {
+    const end = Date.now() + RUN_WAIT_MS;
+    while (!row.run && Date.now() < end) {
+      await new Promise(resolve => setTimeout(resolve, RUN_CHECK_INTERVAL_MS));
+      row = (await api.listRecentCards(eventId, stage, { ids: [row.id] }))[0] ?? row;
+    }
+    return row;
+  };
+
   createReceiptQueue<CardRow>({
     enabled: () => autoPrintEvent() === options.eventId(),
     source: () => options.ready() && canAutoPrint(options.eventRecord()) ? { eventId: options.eventId(), stage: eventConfig.currentStage } : undefined,
@@ -106,6 +120,7 @@ export function createReceiptPrinter(options: {
     // A card marked by this window is not printed yet, when the response to the claim was lost.
     isPrinted: row => row.printer !== undefined && row.printer !== PRINTER_ID,
     print: async (source, row) => {
+      if (isReplica(options.eventRecord())) row = await waitForRun(source, row);
       const wait = claimWait(lastPrint === undefined ? undefined : Date.now() - lastPrint);
       if (await printReceipt(source, row, eventConfig, wait)) lastPrint = Date.now();
     },

@@ -1,4 +1,4 @@
-import { createSignal, For, Match, Switch } from "solid-js";
+import { createSignal, For, Match, Show, Switch } from "solid-js";
 import { Button } from "~/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "~/components/ui/dialog";
 import { SwitchField } from "~/components/ui/switch";
@@ -51,7 +51,7 @@ function KioskHelp() {
 }
 
 /** Switches the automatic printing of receipts, it is switched on after the user confirms that a test receipt was printed well. */
-export default function AutoPrintSwitch(props: { eventId: number }) {
+export default function AutoPrintSwitch(props: { eventId: number; isReplica: boolean }) {
   const [step, setStep] = createSignal<"closed" | "printing" | "confirm" | "help">("closed");
   const enabled = () => autoPrintEvent() === props.eventId;
 
@@ -93,6 +93,12 @@ export default function AutoPrintSwitch(props: { eventId: number }) {
             </Match>
             <Match when={step() === "confirm"}>
               <p class="text-sm">Was the test receipt printed without a dialog, on the right printer, and cut?</p>
+              <Show when={props.isReplica}>
+                <p class="text-sm text-warn">
+                  QuickEvent can print the receipts too. Switch its automatic printing off to print all of them in browsers,
+                  its older versions would print each receipt once more.
+                </p>
+              </Show>
               <DialogFooter>
                 <Button type="button" variant="outline" onClick={() => setStep("help")}>No</Button>
                 <Button type="button" onClick={confirm}>Yes, switch it on</Button>

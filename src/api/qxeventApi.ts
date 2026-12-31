@@ -221,9 +221,9 @@ export function useQxEventApi() {
       parseCardRows(await query(eventId, recentCardsQuery(stage, filter))),
 
     /** Marks the card as printed by the printer, or not printed when undefined. It fails when its printer is not `expected`.
-     * It writes to the DB in qxeventd, so it can be used in Master DB mode only. */
+     * QuickEvent does it in Replica DB mode, so the change gets to the event DB in qxeventd later. */
     setCardPrinter: async (eventId: number, cardId: number, printer: number | undefined, expected: number | undefined): Promise<void> => {
-      await call(config.eventSqlApiPath(eventId), "transactionBatch", setCardPrinterRpcParams(cardId, printer, expected));
+      await call(config.eventApiPath(eventId), "transactionBatch", setCardPrinterRpcParams(cardId, printer, expected));
     },
 
     /** The card by its ID, undefined when it doesn't exist. */
