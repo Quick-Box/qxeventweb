@@ -9,9 +9,23 @@ import { courseImportWarnings } from "~/lib/courseImport";
 import { errorMessage } from "~/lib/reactive";
 import type { EventRecord } from "~/schema/event-record-schema";
 
-/** Replaces the courses of the stage with those of an IOF XML 3.0 file exported by OCAD, then shows what has to be fixed by hand. */
+export type CourseFileFormat = "iofXml" | "txt";
+
+const FORMATS = {
+  iofXml: { label: "OCAD IOF XML 3 file", accept: ".xml" },
+  txt: { label: "OCAD courses TXT file", accept: ".txt" },
+};
+
+const TXT_EXAMPLE = [
+  "H.S.H 2026 E3",
+  "D10, H10\t2,4\t25\t4\tS1-168-165-172-100-F1",
+  "H21A\t8,3\t180\t5\tS1-114-111-120-144-100-F1",
+].join("\n");
+
+/** Replaces the courses of the stage with those of a file exported by OCAD, then shows what has to be fixed by hand. */
 export default function ImportCoursesDialog(props: {
   open: boolean;
+  format: CourseFileFormat;
   onClose: () => void;
   eventId: number;
   eventRecord: () => EventRecord | undefined;
@@ -31,16 +45,17 @@ export default function ImportCoursesDialog(props: {
   const canImport = () => file() !== undefined && isMaster() && !importing() && status() === "Connected";
 
   const importCourses = async () => {
-    const xml = file();
-    if (!xml || !canImport()) return;
+    const source = file();
+    if (!source || !canImport()) return;
     const stage = props.stage;
     setImporting(true);
     try {
-      const result = await api.importCourses(props.eventId, stage, await xml.text());
+      const importFile = props.format === "txt" ? api.importCoursesTxt : api.importCourses;
+      const result = await importFile(props.eventId, stage, await source.text());
       const warnings = courseImportWarnings(result);
       showToast({
         title: `${result.course_count} courses imported to stage ${stage}`,
-        description: warnings.join(" ") || xml.name,
+        description: warnings.join(" ") || source.name,
         variant: warnings.length > 0 ? "warning" : "default",
         // Longer, there are names to read.
         duration: warnings.length > 0 ? 30_000 : undefined,
@@ -48,7 +63,7 @@ export default function ImportCoursesDialog(props: {
       props.onImported();
       props.onClose();
     } catch (error) {
-      showToast({ title: "Import courses error", description: `${xml.name}: ${errorMessage(error)}`, variant: "destructive" });
+      showToast({ title: "Import courses error", description: `${source.name}: ${errorMessage(error)}`, variant: "destructive" });
     } finally {
       setImporting(false);
     }
@@ -71,14 +86,23 @@ export default function ImportCoursesDialog(props: {
           }
         >
           <TextField>
-            <TextFieldLabel>OCAD IOF XML 3 file</TextFieldLabel>
+            <TextFieldLabel>{FORMATS[props.format].label}</TextFieldLabel>
             <TextFieldInput
               type="file"
-              accept=".xml"
+              accept={FORMATS[props.format].accept}
               disabled={importing()}
               onChange={(e: Event & { currentTarget: HTMLInputElement }) => setFile(e.currentTarget.files?.[0])}
             />
           </TextField>
+          <Show when={props.format === "txt"}>
+            <div class="min-w-0 space-y-2 text-sm text-muted-foreground">
+              <div>
+                A course on each line, with columns separated by tabs: classes, length in km, climb in m, number of controls, controls.
+                The first line can be a title. The file has to be in UTF-8.
+              </div>
+              <pre class="overflow-x-auto rounded-md border p-2 text-xs" style={{ "tab-size": 10 }}>{TXT_EXAMPLE}</pre>
+            </div>
+          </Show>
           <div class="text-sm text-muted-foreground">All the current courses of stage {props.stage} will be replaced.</div>
         </Show>
 

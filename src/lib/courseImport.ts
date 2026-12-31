@@ -1,6 +1,6 @@
 import { array, number, object, string, type InferOutput } from "valibot";
 
-/** Result of qxeventd's `importCoursesOcadIofXml3`. */
+/** Result of qxeventd's `importCoursesOcadIofXml3` and `importCoursesOcadTxt`. */
 export const ImportCoursesResultSchema = object({
   course_count: number(),
   /** Classes in the file which are not in the stage. */

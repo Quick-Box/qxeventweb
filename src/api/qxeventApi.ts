@@ -159,6 +159,10 @@ export function useQxEventApi() {
     importCourses: async (eventId: number, stage: number, iofXml: string): Promise<ImportCoursesResult> =>
       parse(ImportCoursesResultSchema, rpcMapToObject(await call(config.eventApiPath(eventId), "importCoursesOcadIofXml3", makeMapRecursive({ stage_id: stage, iof_xml: iofXml })))),
 
+    /** Like `importCourses`, but from the courses TXT exported by OCAD. */
+    importCoursesTxt: async (eventId: number, stage: number, txt: string): Promise<ImportCoursesResult> =>
+      parse(ImportCoursesResultSchema, rpcMapToObject(await call(config.eventApiPath(eventId), "importCoursesOcadTxt", makeMapRecursive({ stage_id: stage, txt })))),
+
     /** Codes marked as radio without the finish ones, in ascending order. */
     listRadioCodes: async (eventId: number): Promise<number[]> =>
       parseCourseCodes(await query(eventId, RADIO_CODES_QUERY)),

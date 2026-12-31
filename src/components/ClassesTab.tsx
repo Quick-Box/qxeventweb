@@ -1,7 +1,7 @@
 import { createSignal, Show } from "solid-js";
 import { useQxEventApi } from "~/api/qxeventApi";
 import ClassesOverview from "~/components/ClassesOverview";
-import ImportCoursesDialog from "~/components/ImportCoursesDialog";
+import ImportCoursesDialog, { type CourseFileFormat } from "~/components/ImportCoursesDialog";
 import { StageSelect } from "~/components/StageSelect";
 import { HamburgerMenu } from "~/components/ui/hamburger-menu";
 import { useWsClient } from "~/context/WsClient";
@@ -20,6 +20,11 @@ export default function ClassesTab(props: {
   const api = useQxEventApi();
   const { status } = useWsClient();
   const [importOpen, setImportOpen] = createSignal(false);
+  const [importFormat, setImportFormat] = createSignal<CourseFileFormat>("iofXml");
+  const openImport = (format: CourseFileFormat) => {
+    setImportFormat(format);
+    setImportOpen(true);
+  };
 
   const classes = createLiveRows({
     args: () => {
@@ -52,8 +57,13 @@ export default function ClassesTab(props: {
               disabled: classes.loading() || props.workingStage() === undefined || status() !== "Connected",
             },
             {
-              label: "Import OCad IOF-XML 3",
-              onClick: () => setImportOpen(true),
+              label: "Import courses IOF-XML 3.0",
+              onClick: () => openImport("iofXml"),
+              disabled: props.workingStage() === undefined || status() !== "Connected",
+            },
+            {
+              label: "Import courses TXT",
+              onClick: () => openImport("txt"),
               disabled: props.workingStage() === undefined || status() !== "Connected",
             },
           ]}
@@ -70,6 +80,7 @@ export default function ClassesTab(props: {
         {stage => (
           <ImportCoursesDialog
             open={importOpen()}
+            format={importFormat()}
             onClose={() => setImportOpen(false)}
             eventId={props.eventId}
             eventRecord={props.eventRecord}
