@@ -126,7 +126,8 @@ export default function EventSettingsTab(props: {
   };
 
   return (
-    <form class="w-full space-y-6" onSubmit={save}>
+    // Validated by applySettingsEdit, the browser would refuse to save anything when a saved start has non-zero seconds.
+    <form class="w-full space-y-6" noValidate onSubmit={save}>
       <Show when={!isOwner() || !isEditableMode()}>
         <div class="rounded-md border border-border p-3 text-sm text-muted-foreground">
           <Show when={isOwner()} fallback="Settings can be changed only by the event owner.">
