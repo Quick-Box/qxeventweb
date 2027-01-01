@@ -16,7 +16,7 @@ import { parsePunchRows, type PunchRow } from "~/lib/punch";
 import { parseCardRows, parseReadCard, type CardRow, type ReadCard } from "~/lib/card";
 import { inflate, parseSnapshotStat, readChunks } from "~/lib/pullDb";
 import { checkQbeData, deflate, parseMaxWrite, sha1, writeChunks } from "~/lib/pushDb";
-import { parseRunRows, parseStageRunRows, sortRuns, type RunRow } from "~/lib/runs";
+import { parseFoundRuns, parseRunRows, parseStageRunRows, sortRuns, type FoundRun, type RunRow } from "~/lib/runs";
 import { changeRunId, lateEntryRpcParams, parseQueuedLateEntries, parseRunnerEntryRows, parseRunnerRows, queuedLateEntryRows, type LateEntry, type QxChange, type RunnerEntryRow } from "~/lib/runnerEntry";
 import {
   CreateEventParamSchema,
@@ -30,7 +30,7 @@ import {
   type EventRecord,
   type EventTableRecord,
 } from "~/schema/event-record-schema";
-import { CONFIG_QUERY, RENTED_CARDS_QUERY, cardQuery, classNamesQuery, classOverviewsQuery, classRunsQuery, courseCodesQuery, classesQuery, competitorRunIdsQuery, competitorRunsQuery, lateEntriesQuery, recentCardsQuery, recentPunchesQuery, registrationQuery, resultsQuery, runCardQuery, runCourseCodesQuery, runInfosQuery, runsQuery, searchRegistrationsQuery, stageResultsQuery } from "./sql";
+import { CONFIG_QUERY, RENTED_CARDS_QUERY, cardQuery, classNamesQuery, classOverviewsQuery, classRunsQuery, courseCodesQuery, classesQuery, competitorRunIdsQuery, competitorRunsQuery, lateEntriesQuery, recentCardsQuery, recentPunchesQuery, registrationQuery, resultsQuery, runCardQuery, runCourseCodesQuery, runInfosQuery, runsQuery, searchRegistrationsQuery, searchRunsQuery, stageResultsQuery } from "./sql";
 
 /** Parses the `eventRecord` result or the `eventRecordChng` signal param. */
 export function parseEventRecord(value: unknown): EventRecord {
@@ -226,6 +226,12 @@ export function useQxEventApi() {
       await call(config.eventApiPath(eventId), "transactionBatch", setCardPrinterRpcParams(cardId, printer, expected));
     },
 
+    /** Assigns the card to the run of its stage, its result is set from the card and it gets the SI number of the card,
+     * optionally in the next stages too. For organizers only, in Master DB mode. */
+    assignCard: async (eventId: number, cardId: number, runId: number, useSiInNextStages: boolean): Promise<void> => {
+      await call(config.eventApiPath(eventId), "assignCard", makeMapRecursive({ card_id: cardId, run_id: runId, use_si_in_next_stages: useSiInNextStages }));
+    },
+
     /** The card by its ID, undefined when it doesn't exist. */
     getCard: async (eventId: number, cardId: number): Promise<ReadCard | undefined> =>
       parseReadCard(await query(eventId, cardQuery(cardId))),
@@ -279,6 +285,10 @@ export function useQxEventApi() {
         siid: optionalNumber(table.get(i, "siid")),
       }));
     },
+
+    /** Runs of the start list of the stage matching a part of the name, registration, class or SI, the best ones first. */
+    searchRuns: async (eventId: number, stage: number, text: string): Promise<FoundRun[]> =>
+      parseFoundRuns(await query(eventId, searchRunsQuery(stage, text))),
 
     /** Late entries of the stage waiting for QuickEvent in Replica DB mode, newest first.
      * All of them for an organizer, only the own ones for the others. Changes are signalled by `queuedLateEntriesChng`. */

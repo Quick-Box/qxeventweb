@@ -75,7 +75,7 @@ export function printCard(target: CardTarget, card: ReadCard, courseCodes: numbe
 }
 
 /** Readout of the SI card, open while `target` is set; the card is loaded on opening. */
-export default function CardDialog(props: { eventId: number; target: CardTarget | undefined; onClose: () => void; onPrinted?: (cardId: number) => void }) {
+export default function CardDialog(props: { eventId: number; target: CardTarget | undefined; onClose: () => void; onPrinted?: (cardId: number) => void; /** The card can be assigned to a runner when set. */ onAssign?: (cardId: number) => void }) {
   const api = useQxEventApi();
   const [card, setCard] = createSignal<ReadCard | undefined>(undefined);
   /** Codes of the run's course, the card is checked against them; undefined when they failed to load. */
@@ -189,6 +189,9 @@ export default function CardDialog(props: { eventId: number; target: CardTarget 
         </Show>
         <DialogFooter>
           <Button type="button" variant="outline" onClick={props.onClose}>Close</Button>
+          <Show when={props.onAssign && card()}>
+            {(card) => <Button type="button" variant="outline" onClick={() => props.onAssign?.(card().id)}>Assign to runner</Button>}
+          </Show>
           <Show when={card()}>
             {(card) => <Button type="button" onClick={() => print(card())}>Print</Button>}
           </Show>

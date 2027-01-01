@@ -320,15 +320,21 @@ export function globPattern(text: string): string {
   }).join("");
 }
 
-const REGISTRATION_SEARCH_LIMIT = 50;
+const SEARCH_LIMIT = 50;
+
+/** GLOB patterns of the words of the text, at least one. */
+function searchPatterns(text: string): string[] {
+  const patterns = text.split(/\s+/).filter(word => word).map(globPattern);
+  if (patterns.length === 0) throw new Error("Empty search text");
+  return patterns;
+}
 
 /**
  * Registrations containing all the words of the text in the name or registration,
  * those with the last name or registration starting with the first word go first.
  */
 export function searchRegistrationsQuery(text: string): string {
-  const patterns = text.split(/\s+/).filter(word => word).map(globPattern);
-  if (patterns.length === 0) throw new Error("Empty registration search text");
+  const patterns = searchPatterns(text);
   const searched = "COALESCE(lastname, '') || ' ' || COALESCE(firstname, '') || ' ' || COALESCE(registration, '')";
   const start = sqlQuotedString(`${patterns[0]}*`);
   return `SELECT firstname, lastname, registration, siid
@@ -336,5 +342,26 @@ export function searchRegistrationsQuery(text: string): string {
     WHERE ${patterns.map(pattern => `(${searched}) GLOB ${sqlQuotedString(`*${pattern}*`)}`).join(" AND ")}
     ORDER BY COALESCE(lastname GLOB ${start}, 0) OR COALESCE(registration GLOB ${start}, 0) DESC,
       lastname, firstname, registration
-    LIMIT ${REGISTRATION_SEARCH_LIMIT}`;
+    LIMIT ${SEARCH_LIMIT}`;
+}
+
+/**
+ * Runs of the stage, also the not running ones, containing all the words of the text in the runner's name, registration,
+ * class or SI number, those with the last name, registration or SI number starting with the first word go first;
+ * see `parseFoundRuns`.
+ */
+export function searchRunsQuery(stage: number, text: string): string {
+  const patterns = searchPatterns(text);
+  const columns = ["competitors.lastname", "competitors.firstname", "competitors.registration", "classes.name", "runs.siid"];
+  const searched = columns.map(column => `COALESCE(${column}, '')`).join(" || ' ' || ");
+  const start = sqlQuotedString(`${patterns[0]}*`);
+  return `SELECT ${COMPETITOR_AND_RUN_COLUMNS}, classes.name AS class_name
+    FROM runs
+    INNER JOIN competitors ON competitors.id = runs.competitorid
+    LEFT JOIN classes ON classes.id = competitors.classid
+    WHERE runs.stageid = ${sqlInt(stage)}
+      AND ${patterns.map(pattern => `(${searched}) GLOB ${sqlQuotedString(`*${pattern}*`)}`).join(" AND ")}
+    ORDER BY ${["competitors.lastname", "competitors.registration", "runs.siid"].map(column => `COALESCE(${column} GLOB ${start}, 0)`).join(" OR ")} DESC,
+      competitors.lastname, competitors.firstname, runs.id
+    LIMIT ${SEARCH_LIMIT}`;
 }

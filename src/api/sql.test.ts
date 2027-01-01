@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cardQuery, classOverviewsQuery, classRunsQuery, classesQuery, courseCodesQuery, competitorRunIdsQuery, competitorRunsQuery, lateEntriesQuery, recentCardsQuery, recentPunchesQuery, registrationQuery, resultsQuery, runCardQuery, runCourseCodesQuery, runsQuery, globPattern, searchRegistrationsQuery, sqlQuotedString, stageResultsQuery } from "./sql";
+import { cardQuery, classOverviewsQuery, classRunsQuery, classesQuery, courseCodesQuery, competitorRunIdsQuery, competitorRunsQuery, lateEntriesQuery, recentCardsQuery, recentPunchesQuery, registrationQuery, resultsQuery, runCardQuery, runCourseCodesQuery, runsQuery, globPattern, searchRegistrationsQuery, searchRunsQuery, sqlQuotedString, stageResultsQuery } from "./sql";
 
 describe("sqlQuotedString", () => {
   it("doubles single quotes", () => {
@@ -126,6 +126,21 @@ describe("searchRegistrationsQuery", () => {
   it("quotes the text and rejects an empty one", () => {
     expect(searchRegistrationsQuery("1'2")).toContain("'*1''2*'");
     expect(() => searchRegistrationsQuery("  ")).toThrow();
+  });
+});
+
+describe("searchRunsQuery", () => {
+  it("searches the start list of the stage for every word", () => {
+    const sql = searchRunsQuery(2, " 12  3'4 ");
+    expect(sql).toContain("runs.stageid = 2");
+    expect(sql).toContain("GLOB '*12*' AND");
+    expect(sql).toContain("GLOB '*3''4*'");
+    expect(sql).not.toContain("registrations");
+  });
+
+  it("rejects an empty text and a non-integer stage", () => {
+    expect(() => searchRunsQuery(1, " ")).toThrow();
+    expect(() => searchRunsQuery(NaN, "a")).toThrow();
   });
 });
 

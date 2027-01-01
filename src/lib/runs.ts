@@ -31,6 +31,15 @@ export function parseRunRows(result: RpcValue): RunRow[] {
   return Array.from({ length: table.rowCount() }, (_, i) => ({ ...parseRunOnlyRow(table, i), ...parseRunFields(table, i) }));
 }
 
+/** Run found in the start list with the class of its runner, empty when there is none. */
+export type FoundRun = RunRow & { className: string };
+
+/** Parses the result of `searchRunsQuery`. */
+export function parseFoundRuns(result: RpcValue): FoundRun[] {
+  const table = createSqlTable(result);
+  return parseRunRows(result).map((row, i) => ({ ...row, className: String(table.get(i, "class_name") ?? "") }));
+}
+
 /**
  * Parses the result of `competitorRunsQuery` to the runs by stage ID, the first one when a stage has more of them.
  * The competitor's name and registration are missing in the rows.

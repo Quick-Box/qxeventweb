@@ -1,5 +1,6 @@
 import { createEffect, createSignal, on, Show } from "solid-js";
 import { useQxEventApi } from "~/api/qxeventApi";
+import AssignCardDialog from "~/components/AssignCardDialog";
 import AutoPrintSwitch from "~/components/AutoPrintSwitch";
 import CardDialog, { cardRowTarget, startDayTime, type CardTarget } from "~/components/CardDialog";
 import { ResultStatusBadge } from "~/components/ResultStatusBadge";
@@ -92,6 +93,16 @@ export default function CardsTab(props: {
 
   const [cardTarget, setCardTarget] = createSignal<CardTarget | undefined>(undefined);
   const showCard = (row: CardRow) => setCardTarget(cardRowTarget(row, props.workingStage(), props.eventConfig()));
+
+  // QuickEvent processes the cards in Replica DB mode, they are assigned there.
+  const canAssign = () => props.eventRecord()?.db_mode === "Master" && status() === "Connected";
+  const [assignedCard, setAssignedCard] = createSignal<CardRow | undefined>(undefined);
+  const assignCard = (cardId: number) => {
+    setAssignedCard(cards.rows().find(row => row.id === cardId));
+    setCardTarget(undefined);
+  };
+  // The dialog searches the runs of the working stage, the card has to be from it.
+  createEffect(on(() => [props.eventId, props.workingStage()], () => setAssignedCard(undefined), { defer: true }));
 
   const { markPrinted } = useReceiptPrint();
   const canPrintNew = () => canAutoPrint(props.eventRecord());
@@ -232,7 +243,20 @@ export default function CardsTab(props: {
         />
       </div>
 
-      <CardDialog eventId={props.eventId} target={cardTarget()} onClose={() => setCardTarget(undefined)} onPrinted={onPrinted} />
+      <CardDialog
+        eventId={props.eventId}
+        target={cardTarget()}
+        onClose={() => setCardTarget(undefined)}
+        onPrinted={onPrinted}
+        onAssign={canAssign() ? assignCard : undefined}
+      />
+      <AssignCardDialog
+        eventId={props.eventId}
+        stage={props.workingStage()}
+        stageCount={props.eventConfig().stageCount}
+        card={assignedCard()}
+        onClose={() => setAssignedCard(undefined)}
+      />
       <PrintNewDialog
         open={printNewOpen()}
         onClose={() => setPrintNewOpen(false)}
