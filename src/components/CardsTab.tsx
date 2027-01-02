@@ -94,8 +94,8 @@ export default function CardsTab(props: {
   const [cardTarget, setCardTarget] = createSignal<CardTarget | undefined>(undefined);
   const showCard = (row: CardRow) => setCardTarget(cardRowTarget(row, props.workingStage(), props.eventConfig()));
 
-  // QuickEvent processes the cards in Replica DB mode, they are assigned there.
-  const canAssign = () => props.eventRecord()?.db_mode === "Master" && status() === "Connected";
+  // In Replica DB mode qxeventd makes the changes in the master DB in QuickEvent.
+  const canAssign = () => ["Master", "Replica"].includes(props.eventRecord()?.db_mode ?? "") && status() === "Connected";
   const [assignedCard, setAssignedCard] = createSignal<CardRow | undefined>(undefined);
   const assignCard = (cardId: number) => {
     setAssignedCard(cards.rows().find(row => row.id === cardId));

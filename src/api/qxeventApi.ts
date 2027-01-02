@@ -227,7 +227,8 @@ export function useQxEventApi() {
     },
 
     /** Assigns the card to the run of its stage, its result is set from the card and it gets the SI number of the card,
-     * optionally in the next stages too. For organizers only, in Master DB mode. */
+     * optionally in the next stages too. For organizers only, in Master and Replica DB mode, QuickEvent has to be connected
+     * in the latter one. */
     assignCard: async (eventId: number, cardId: number, runId: number, useSiInNextStages: boolean): Promise<void> => {
       await call(config.eventApiPath(eventId), "assignCard", makeMapRecursive({ card_id: cardId, run_id: runId, use_si_in_next_stages: useSiInNextStages }));
     },
